@@ -1,0 +1,4026 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F2342" />
+  <title>AkademiTakvim — Sınav Takvimi &amp; Ders Çalışma Alanı</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%230F2342'/%3E%3Crect x='24' y='24' width='60' height='60' rx='10' fill='%23FFFFFF'/%3E%3Cpath d='M24 34a10 10 0 0 1 10-10h40a10 10 0 0 1 10 10v8H24v-8z' fill='%231D4ED8'/%3E%3Ccircle cx='54' cy='62' r='14' fill='%230D9488'/%3E%3Cpath d='M48 62l4 4 9-9' stroke='%23FFFFFF' stroke-width='4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+
+  <!-- PDF.js & JSZip CDNs (progressive enhancement; graceful fallback if offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+
+  <style>
+    :root {
+      --bg: #F4F7FB;
+      --surface: #FFFFFF;
+      --surface-alt: #EDF2F8;
+      --text: #0F172A;
+      --text-muted: #526277;
+      --border: #DCE4F0;
+      --primary: #1B365D;
+      --primary-strong: #0F2342;
+      --primary-accent: #1D4ED8;
+      --primary-soft: #DBEAFE;
+      --secondary: #0D9488;
+      --secondary-soft: #CCFBF1;
+      --amber: #D97706;
+      --amber-soft: #FEF3C7;
+      --crimson: #DC2626;
+      --crimson-soft: #FEE2E2;
+      --emerald: #059669;
+      --emerald-soft: #D1FAE5;
+      --shadow: 0 4px 18px rgba(15, 35, 66, 0.06);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --nav-height: 68px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #08101E;
+      --surface: #0F1A2E;
+      --surface-alt: #172540;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --border: #253656;
+      --primary: #60A5FA;
+      --primary-strong: #0A1628;
+      --primary-accent: #3B82F6;
+      --primary-soft: #1E3A5F;
+      --secondary: #2DD4BF;
+      --secondary-soft: #115E59;
+      --amber: #FBBF24;
+      --amber-soft: #451A03;
+      --crimson: #F87171;
+      --crimson-soft: #450A0A;
+      --emerald: #34D399;
+      --emerald-soft: #064E3B;
+      --shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar (Desktop) */
+    .sidebar {
+      width: 252px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 6px 8px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #0F2342, #1D4ED8);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 17px; letter-spacing: -0.3px; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s;
+      text-align: left;
+      width: 100%;
+    }
+    .nav-btn:hover { background: var(--surface-alt); color: var(--text); }
+    .nav-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Main Content */
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar-title {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .topbar-date {
+      font-size: 12px;
+      color: var(--primary-accent);
+      font-weight: 600;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .content-container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 22px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Bottom Nav (Mobile) */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--nav-height);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 40;
+      padding: 4px 4px env(safe-area-inset-bottom);
+      justify-content: space-around;
+      align-items: center;
+    }
+    .bottom-nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 4px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 48px;
+    }
+    .bottom-nav-btn.active {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    @media (max-width: 860px) {
+      .sidebar { display: none; }
+      .bottom-nav { display: flex; }
+      .topbar { padding: 10px 14px; }
+      .content-container { padding: 14px 14px 92px; }
+    }
+
+    /* Cards & Components */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-flat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .hero-card {
+      background: linear-gradient(135deg, #0A1628 0%, #1B365D 55%, #254B82 100%);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 28px rgba(15, 35, 66, 0.25);
+    }
+
+    .urgent-banner {
+      background: var(--crimson);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 8px 22px rgba(220, 38, 38, 0.28);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 680px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .col { display: flex; flex-direction: column; gap: 6px; }
+    .wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Buttons & Chips */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: transform 0.1s, opacity 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary-accent); color: #FFFFFF; }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-tonal { background: var(--primary-soft); color: var(--primary); }
+    .btn-outline { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--surface-alt); }
+    .btn-danger { background: var(--crimson-soft); color: var(--crimson); }
+    .btn-white { background: #FFFFFF; color: #0F2342; }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 9px; }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .chip.selected {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .google-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+    .google-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    /* Inputs */
+    .field { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      font-size: 14px;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--primary-accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-accent) 18%, transparent);
+    }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--secondary);
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Calendar Grid */
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .cal-head {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-bottom: 4px;
+    }
+    .cal-day {
+      aspect-ratio: 1;
+      border-radius: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 3px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      background: transparent;
+    }
+    .cal-day:hover { background: var(--surface-alt); }
+    .cal-day.has-exams { background: var(--surface-alt); }
+    .cal-day.today { border-color: var(--primary-accent); background: var(--primary-soft); color: var(--primary); }
+    .cal-day.selected { background: var(--primary-accent); color: #FFFFFF; border-color: var(--primary-accent); }
+    .cal-dots { display: flex; gap: 3px; height: 6px; align-items: center; }
+    .cal-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* Modal / Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 16, 30, 0.62);
+      backdrop-filter: blur(4px);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-panel {
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Fullscreen PDF & Image Viewers */
+    .viewer-overlay {
+      position: fixed;
+      inset: 0;
+      background: #090F1C;
+      color: #FFFFFF;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+    }
+    .viewer-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(11, 20, 38, 0.92);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .viewer-body {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+      position: relative;
+    }
+    .viewer-bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(11, 20, 38, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      flex-wrap: wrap;
+    }
+    .viewer-overlay.fullscreen .viewer-topbar,
+    .viewer-overlay.fullscreen .viewer-bottombar {
+      display: none;
+    }
+    .fs-exit-pill {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 110;
+      background: rgba(15, 23, 42, 0.85);
+      color: #FFFFFF;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      background: #0F2342;
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .muted { color: var(--text-muted); }
+    .small { font-size: 12px; }
+    .bold { font-weight: 700; }
+    .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .divider { height: 1px; background: var(--border); width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="modal-root"></div>
+  <div id="viewer-root"></div>
+  <div id="toast-root" class="toast-host"></div>
+
+  <script type="module">
+    /**
+     * ========================================================================
+     * GOOGLE HESABI İLE GİRİŞ & BULUT SENKRONİZASYONU (OPSİYONEL / ÖNERİLEN)
+     * ========================================================================
+     * GitHub Pages sitenizde Google Hesabı ile giriş ve cihazlar arası otomatik
+     * bulut senkronizasyonu için kendi ücretsiz Firebase projenizin bilgilerini
+     * aşağıya yapıştırabilir veya uygulama içinden Ayarlar > Google Hesabı
+     * menüsünden girebilirsiniz.
+     */
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBusE1GTR_ap1gWg-p7lsyqVmn0z5sG1TA",
+      authDomain: "akademiktakip-b896c.firebaseapp.com",
+      projectId: "akademiktakip-b896c",
+      storageBucket: "akademiktakip-b896c.firebasestorage.app",
+      messagingSenderId: "636598886397",
+      appId: "1:636598886397:web:838842d76d924c8b30c394"
+    };
+
+    // --- Sabitler ve Yardımcılar ---
+    const STORAGE_KEY = "akademitakvim_web_state_v2";
+    const FIREBASE_CFG_KEY = "akademitakvim_firebase_config_v1";
+    const IDB_NAME = "akademitakvim_files_idb";
+    const IDB_STORE = "materials_blobs";
+    const MAX_CLOUD_FILE_BYTES = 650 * 1024; // Firestore tek belge sınırı (1MB) altında güvenli eşik
+
+    const EXAM_TYPES = {
+      VIZE: { label: "Vize", color: "#1D4ED8" },
+      FINAL: { label: "Final", color: "#0D9488" },
+      BUTUNLEME: { label: "Bütünleme", color: "#D97706" },
+      QUIZ: { label: "Quiz", color: "#6D28D9" },
+      MAZERET: { label: "Mazeret", color: "#DC2626" },
+      LAB: { label: "Uygulama / Lab", color: "#0369A1" },
+      DIGER: { label: "Diğer", color: "#475569" }
+    };
+
+    const COURSE_COLORS = [
+      "#1D4ED8", "#0D9488", "#6D28D9", "#B45309",
+      "#BE123C", "#0369A1", "#047857", "#4338CA"
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { kind: "PAST_MIDTERM", name: "Çıkmış Vize Soruları", sortOrder: 1, panel: "PAST_EXAMS" },
+      { kind: "PAST_FINAL", name: "Çıkmış Final Soruları", sortOrder: 2, panel: "PAST_EXAMS" },
+      { kind: "PAST_RESIT", name: "Bütünleme Soruları", sortOrder: 3, panel: "PAST_EXAMS" },
+      { kind: "LECTURE_NOTES", name: "Ders Notları", sortOrder: 4, panel: "LECTURE_NOTES" },
+      { kind: "SLIDES", name: "Hocanın Slaytları", sortOrder: 5, panel: "SLIDES" },
+      { kind: "SOLVED_PROBLEMS", name: "Çözümlü Sorular", sortOrder: 6, panel: "SOLVED_PROBLEMS" },
+      { kind: "FORMULAS", name: "Formüller ve Özetler", sortOrder: 7, panel: "FORMULAS" },
+      { kind: "MY_NOTES", name: "Kendi Notlarım", sortOrder: 8, panel: "MY_NOTES" },
+      { kind: "OTHER", name: "Diğer Materyaller", sortOrder: 9, panel: "OTHER" }
+    ];
+
+    const PANEL_SECTIONS = [
+      { id: "PAST_EXAMS", title: "Çıkmış Sınavlar" },
+      { id: "LECTURE_NOTES", title: "Ders Notları" },
+      { id: "SLIDES", title: "Hocanın Slaytları" },
+      { id: "SOLVED_PROBLEMS", title: "Çözümlü Sorular" },
+      { id: "FORMULAS", title: "Formüller" },
+      { id: "MY_NOTES", title: "Kendi Notlarım" },
+      { id: "FAVORITES", title: "Favorilerim" },
+      { id: "OTHER", title: "Diğer & Özel Kategoriler" }
+    ];
+
+    const TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    const TR_MONTHS_SHORT = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+    const TR_DAYS = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+    const TR_DAYS_SHORT_MON = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const esc = (s) => String(s ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function parseISO(str) {
+      const [y, m, d] = (str || todayISO()).split("-").map(Number);
+      return new Date(y, (m || 1) - 1, d || 1);
+    }
+
+    function addDaysISO(iso, days) {
+      const d = parseISO(iso);
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function daysBetweenISO(aIso, bIso) {
+      const a = Date.UTC(...aIso.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v))));
+      const b = Date.UTC(...bIso.split("-").map((v, i) => (i === 1 ? Number(v) - 1 : Number(v))));
+      return Math.round((b - a) / 86400000);
+    }
+
+    function formatFullDate(iso) {
+      const d = parseISO(iso);
+      return `${d.getDate()} ${TR_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${TR_DAYS[d.getDay()]}`;
+    }
+
+    function formatShortDate(iso) {
+      const d = parseISO(iso);
+      return `${d.getDate()} ${TR_MONTHS_SHORT[d.getMonth()]}`;
+    }
+
+    function formatDateRange(s, e) {
+      return `${formatShortDate(s)} - ${formatShortDate(e)} ${parseISO(e).getFullYear()}`;
+    }
+
+    function formatCredit(val) {
+      const n = Number(val) || 0;
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function formatSize(bytes) {
+      if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${kb.toFixed(1)} KB`;
+      const mb = kb / 1024;
+      return `${mb.toFixed(1)} MB`;
+    }
+
+    function showToast(msg) {
+      const host = document.getElementById("toast-root");
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      host.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s";
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    // --- IndexedDB Dosya Deposu (Büyük PDF ve Görseller İçin) ---
+    function openIdb() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbPutBlob(key, blob) {
+      const db = await openIdb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(blob, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGetBlob(key) {
+      const db = await openIdb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readonly");
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbDeleteBlob(key) {
+      const db = await openIdb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbClearAll() {
+      const db = await openIdb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // --- Uygulama Durumu (State) ---
+    const DEFAULT_GRADE_SCALE = [
+      { letter: "AA", gpa: 4.0, minScore: 90, passing: true },
+      { letter: "BA", gpa: 3.5, minScore: 85, passing: true },
+      { letter: "BB", gpa: 3.0, minScore: 80, passing: true },
+      { letter: "CB", gpa: 2.5, minScore: 75, passing: true },
+      { letter: "CC", gpa: 2.0, minScore: 70, passing: true },
+      { letter: "DC", gpa: 1.5, minScore: 65, passing: true },
+      { letter: "DD", gpa: 1.0, minScore: 60, passing: true },
+      { letter: "FD", gpa: 0.5, minScore: 50, passing: false },
+      { letter: "FF", gpa: 0.0, minScore: 0, passing: false }
+    ];
+
+    function defaultGradeSettings() {
+      return {
+        priorCredits: 0,
+        priorGpa: 0,
+        defaultFinalMinPass: 50,
+        scale: DEFAULT_GRADE_SCALE.map((x) => ({ ...x }))
+      };
+    }
+
+    function createInitialState() {
+      return {
+        schemaVersion: 2,
+        updatedAt: Date.now(),
+        periods: [],
+        courses: [],
+        exams: [],
+        categories: [],
+        materials: [],
+        courseGrades: {},
+        preferences: {
+          themeMode: "SYSTEM",
+          notificationsEnabled: true,
+          reminderDaysBefore: [7, 3, 1, 0],
+          reminderTime: "09:00",
+          examDayHoursBefore: 2,
+          gradeSettings: defaultGradeSettings()
+        }
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...createInitialState(),
+          ...parsed,
+          courseGrades: parsed.courseGrades || {},
+          preferences: {
+            ...createInitialState().preferences,
+            ...(parsed.preferences || {}),
+            gradeSettings: {
+              ...defaultGradeSettings(),
+              ...(parsed.preferences?.gradeSettings || {}),
+              scale: parsed.preferences?.gradeSettings?.scale?.length
+                ? parsed.preferences.gradeSettings.scale
+                : defaultGradeSettings().scale
+            }
+          }
+        };
+      } catch {
+        return createInitialState();
+      }
+    }
+
+    let state = loadLocalState();
+    let ui = {
+      tab: "home", // home | calendar | courses | exams | settings | workspace
+      workspaceCourseId: null,
+      workspaceMode: "panel", // panel | archive
+      workspaceCardView: true,
+      workspaceSearch: "",
+      workspaceCatId: null,
+      workspaceFileType: null,
+      workspaceSort: "NEWEST",
+      workspaceSectionFocus: null,
+      calendarView: "monthly", // monthly | weekly | daily
+      calendarSelectedDate: todayISO(),
+      calendarMonth: todayISO().slice(0, 7), // YYYY-MM
+      coursesSearch: "",
+      examPeriodFilter: "ALL",
+      examStatusFilter: "ALL",
+      examTypeFilter: null,
+      showPastOnDashboard: false,
+      showCharts: true,
+      syncStatus: "Yerel Mod", // Yerel Mod | Senkronize Ediliyor... | Bulut Senkronize
+      cloudUser: null
+    };
+
+    function persistState({ skipCloud = false } = {}) {
+      state.updatedAt = Date.now();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!skipCloud) scheduleCloudSync();
+      render();
+    }
+
+    function ensureCourseCategories(courseId) {
+      const existing = state.categories.filter((c) => c.courseId === courseId);
+      if (existing.length > 0) return existing;
+      const now = Date.now();
+      const created = DEFAULT_CATEGORIES.map((tpl) => ({
+        id: uid(),
+        courseId,
+        name: tpl.name,
+        kind: tpl.kind,
+        panel: tpl.panel,
+        isDefault: true,
+        sortOrder: tpl.sortOrder,
+        createdAt: now
+      }));
+      state.categories.push(...created);
+      return created;
+    }
+
+    // --- Not Girişi & Ortalama / GANO Hesaplama Motoru ---
+    function getGradeSettings() {
+      const gs = state.preferences?.gradeSettings;
+      if (!gs || !Array.isArray(gs.scale) || gs.scale.length === 0) {
+        return defaultGradeSettings();
+      }
+      return gs;
+    }
+
+    function ensureCourseGradeRecord(courseId) {
+      if (!state.courseGrades) state.courseGrades = {};
+      if (!state.courseGrades[courseId]) {
+        state.courseGrades[courseId] = {
+          components: [
+            { id: uid(), name: "Vize", weight: 40, score: null, isFinal: false },
+            { id: uid(), name: "Final", weight: 60, score: null, isFinal: true }
+          ],
+          resitScore: null,
+          finalMinPass: getGradeSettings().defaultFinalMinPass ?? 50,
+          mode: "AUTO",
+          manualLetter: "CC"
+        };
+      }
+      return state.courseGrades[courseId];
+    }
+
+    function resolveLetterFromScore(score, scale) {
+      const sorted = [...scale].sort((a, b) => b.minScore - a.minScore);
+      for (const item of sorted) {
+        if (score >= Number(item.minScore)) return item;
+      }
+      return sorted[sorted.length - 1] || { letter: "FF", gpa: 0, minScore: 0, passing: false };
+    }
+
+    function computeCourseGradeSummary(courseId, customRecord = null) {
+      const gs = getGradeSettings();
+      const rec = customRecord || state.courseGrades?.[courseId] || {
+        components: [
+          { id: "v", name: "Vize", weight: 40, score: null, isFinal: false },
+          { id: "f", name: "Final", weight: 60, score: null, isFinal: true }
+        ],
+        resitScore: null,
+        finalMinPass: gs.defaultFinalMinPass ?? 50,
+        mode: "AUTO",
+        manualLetter: "CC"
+      };
+
+      const components = Array.isArray(rec.components) ? rec.components : [];
+      const hasResit = rec.resitScore !== null && rec.resitScore !== "" && !Number.isNaN(Number(rec.resitScore));
+      const resitVal = hasResit ? Number(rec.resitScore) : null;
+      const finalIdx = components.findIndex((c) => c.isFinal || String(c.name || "").toLowerCase().includes("final"));
+
+      let totalWeight = 0;
+      let enteredWeight = 0;
+      let earnedPoints = 0;
+      let effectiveFinalScore = null;
+      let finalWeight = 0;
+
+      components.forEach((comp, idx) => {
+        const w = Number(comp.weight) || 0;
+        totalWeight += w;
+        const isFinalComp = idx === finalIdx;
+        if (isFinalComp) finalWeight = w;
+
+        let rawScore = comp.score;
+        if (isFinalComp && hasResit) {
+          rawScore = resitVal;
+        }
+        if (rawScore !== null && rawScore !== "" && !Number.isNaN(Number(rawScore))) {
+          const s = Math.max(0, Math.min(100, Number(rawScore)));
+          enteredWeight += w;
+          earnedPoints += (s * w) / 100;
+          if (isFinalComp) effectiveFinalScore = s;
+        }
+      });
+
+      const isWeightValid = Math.abs(totalWeight - 100) < 0.01;
+      const isComplete = isWeightValid && Math.abs(enteredWeight - 100) < 0.01;
+      const finalMinPass = Number(rec.finalMinPass) || 0;
+      const failedFinalBaraj = isComplete && finalIdx >= 0 && finalMinPass > 0 && effectiveFinalScore !== null && effectiveFinalScore < finalMinPass;
+
+      let letterInfo = null;
+      let status = "Bekleniyor";
+      if (rec.mode === "MANUAL") {
+        letterInfo = gs.scale.find((x) => x.letter === rec.manualLetter) || gs.scale[gs.scale.length - 1];
+        status = letterInfo.passing ? (letterInfo.letter.startsWith("D") ? "Koşullu" : "Geçti") : "Kaldı";
+      } else if (isComplete) {
+        if (failedFinalBaraj) {
+          letterInfo = gs.scale.find((x) => x.letter === "FF") || { letter: "FF", gpa: 0, passing: false };
+          status = `Kaldı (Final < ${finalMinPass})`;
+        } else {
+          letterInfo = resolveLetterFromScore(Math.round(earnedPoints * 100) / 100, gs.scale);
+          status = letterInfo.passing ? (letterInfo.letter.startsWith("D") ? "Koşullu" : "Geçti") : "Kaldı";
+        }
+      } else if (enteredWeight > 0) {
+        status = "Devam Ediyor";
+      }
+
+      // Hedef Final Hesabı (Final bileşeni girilmemişse veya simülasyon için)
+      let targetFinals = [];
+      if (finalIdx >= 0 && finalWeight > 0) {
+        let otherPoints = 0;
+        let otherMissing = false;
+        components.forEach((comp, idx) => {
+          if (idx === finalIdx) return;
+          const w = Number(comp.weight) || 0;
+          if (comp.score === null || comp.score === "" || Number.isNaN(Number(comp.score))) {
+            otherMissing = true;
+          } else {
+            otherPoints += (Number(comp.score) * w) / 100;
+          }
+        });
+        if (!otherMissing && isWeightValid) {
+          targetFinals = gs.scale
+            .filter((x) => x.passing)
+            .map((item) => {
+              const rawNeeded = ((Number(item.minScore) - otherPoints) * 100) / finalWeight;
+              const needed = Math.max(finalMinPass, Math.ceil(rawNeeded * 10) / 10);
+              return {
+                letter: item.letter,
+                minScore: item.minScore,
+                neededScore: needed,
+                impossible: needed > 100,
+                guaranteed: rawNeeded <= 0 && finalMinPass === 0
+              };
+            });
+        }
+      }
+
+      return {
+        rec,
+        totalWeight: Math.round(totalWeight * 10) / 10,
+        enteredWeight: Math.round(enteredWeight * 10) / 10,
+        earnedPoints: Math.round(earnedPoints * 100) / 100,
+        isWeightValid,
+        isComplete,
+        usedResit: hasResit,
+        failedFinalBaraj,
+        letter: letterInfo?.letter || null,
+        gpa: letterInfo ? Number(letterInfo.gpa) : null,
+        passing: letterInfo ? Boolean(letterInfo.passing) : null,
+        status,
+        targetFinals
+      };
+    }
+
+    function computeOverallGpaSummary() {
+      const gs = getGradeSettings();
+      let termCredits = 0;
+      let termQualityPoints = 0;
+      let termNumericSum = 0;
+      let termNumericCredits = 0;
+      let passedCredits = 0;
+      let gradedCourses = 0;
+      let failedCount = 0;
+
+      for (const c of state.courses) {
+        const credit = Number(c.credit) || 0;
+        const sum = computeCourseGradeSummary(c.id);
+        if (sum.letter !== null && credit > 0) {
+          gradedCourses++;
+          termCredits += credit;
+          termQualityPoints += credit * (sum.gpa || 0);
+          if (sum.passing) passedCredits += credit;
+          else failedCount++;
+          if (sum.isComplete) {
+            termNumericCredits += credit;
+            termNumericSum += credit * sum.earnedPoints;
+          }
+        }
+      }
+
+      const termGpa = termCredits > 0 ? termQualityPoints / termCredits : null;
+      const termAvg100 = termNumericCredits > 0 ? termNumericSum / termNumericCredits : null;
+
+      const priorCredits = Math.max(0, Number(gs.priorCredits) || 0);
+      const priorGpa = Math.max(0, Math.min(4, Number(gs.priorGpa) || 0));
+      const totalCumCredits = priorCredits + termCredits;
+      const cumulativeGpa = totalCumCredits > 0
+        ? (priorCredits * priorGpa + termQualityPoints) / totalCumCredits
+        : null;
+
+      return {
+        termCredits,
+        passedCredits,
+        gradedCourses,
+        failedCount,
+        termGpa,
+        termAvg100,
+        priorCredits,
+        priorGpa,
+        cumulativeGpa,
+        totalCumCredits
+      };
+    }
+
+    function letterBadgeColors(letter, passing) {
+      if (!letter) return { bg: "var(--surface-alt)", fg: "var(--text-muted)" };
+      if (!passing) return { bg: "var(--crimson-soft)", fg: "var(--crimson)" };
+      if (letter.startsWith("A")) return { bg: "var(--emerald-soft)", fg: "var(--emerald)" };
+      if (letter.startsWith("B")) return { bg: "var(--primary-soft)", fg: "var(--primary)" };
+      if (letter.startsWith("C")) return { bg: "var(--secondary-soft)", fg: "var(--secondary)" };
+      return { bg: "var(--amber-soft)", fg: "var(--amber)" };
+    }
+
+    // --- Tema Yönetimi ---
+    function applyTheme() {
+      const mode = state.preferences.themeMode;
+      const isDark = mode === "DARK" || (mode === "SYSTEM" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    }
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (state.preferences.themeMode === "SYSTEM") applyTheme();
+    });
+
+    // --- Geri Sayım Hesaplayıcı ---
+    function computeExamCountdown(exam) {
+      const now = new Date();
+      const tIso = todayISO();
+      const [hh, mm] = (exam.time || "09:30").split(":").map(Number);
+      const examDt = parseISO(exam.date);
+      examDt.setHours(hh || 9, mm || 30, 0, 0);
+
+      const diffDays = daysBetweenISO(tIso, exam.date);
+      const diffMins = Math.round((examDt.getTime() - now.getTime()) / 60000);
+
+      if (diffDays < 0) {
+        const ago = -diffDays;
+        return {
+          status: "PAST",
+          isPast: true,
+          isToday: false,
+          isUpcoming: false,
+          daysRemaining: diffDays,
+          badge: "Geçti",
+          detail: ago === 1 ? "Dün yapıldı" : `${ago} gün önce yapıldı`,
+          sortKey: examDt.getTime()
+        };
+      }
+      if (diffDays === 0) {
+        if (diffMins >= 0) {
+          const h = Math.floor(diffMins / 60);
+          const m = diffMins % 60;
+          const detail = diffMins === 0 ? "Şimdi başlıyor!" : (h > 0 ? `Bugün • ${h} sa ${m} dk` : `Bugün • ${m} dk kaldı`);
+          return {
+            status: "TODAY_UPCOMING",
+            isPast: false,
+            isToday: true,
+            isUpcoming: true,
+            daysRemaining: 0,
+            hoursRemaining: h,
+            minutesRemaining: m,
+            badge: "BUGÜN",
+            detail,
+            sortKey: examDt.getTime()
+          };
+        }
+        return {
+          status: "TODAY_COMPLETED",
+          isPast: true,
+          isToday: true,
+          isUpcoming: false,
+          daysRemaining: 0,
+          badge: "Tamamlandı",
+          detail: "Bugün saati geçti",
+          sortKey: examDt.getTime()
+        };
+      }
+      const h = Math.floor((diffMins % 1440) / 60);
+      const m = diffMins % 60;
+      return {
+        status: "UPCOMING",
+        isPast: false,
+        isToday: false,
+        isUpcoming: true,
+        daysRemaining: diffDays,
+        hoursRemaining: h,
+        minutesRemaining: m,
+        badge: diffDays === 1 ? "Yarın" : `${diffDays} gün`,
+        detail: diffDays === 1 ? `Yarın • ${h} sa ${m} dk` : `${diffDays} gün ${h} saat kaldı`,
+        sortKey: examDt.getTime()
+      };
+    }
+
+    function computePeriodCountdown(period) {
+      const t = todayISO();
+      const totalDays = Math.max(1, daysBetweenISO(period.startDate, period.endDate) + 1);
+      if (t < period.startDate) {
+        const d = daysBetweenISO(t, period.startDate);
+        return {
+          status: "UPCOMING",
+          label: d === 1 ? "Yarın başlıyor" : `${d} gün sonra başlıyor`,
+          shortLabel: `${d}g sonra`,
+          progress: 0,
+          elapsed: 0,
+          totalDays
+        };
+      }
+      if (t <= period.endDate) {
+        const elapsed = Math.min(totalDays, Math.max(1, daysBetweenISO(period.startDate, t) + 1));
+        const rem = Math.max(0, daysBetweenISO(t, period.endDate));
+        return {
+          status: "ACTIVE",
+          label: rem === 0 ? "Son gün" : `Bitişe ${rem} gün kaldı`,
+          shortLabel: `Aktif (${rem}g)`,
+          progress: Math.round((elapsed / totalDays) * 100),
+          elapsed,
+          totalDays
+        };
+      }
+      const ago = daysBetweenISO(period.endDate, t);
+      return {
+        status: "COMPLETED",
+        label: ago === 1 ? "Dün sona erdi" : `${ago} gün önce bitti`,
+        shortLabel: "Bitti",
+        progress: 100,
+        elapsed: totalDays,
+        totalDays
+      };
+    }
+
+    function enrichedExams() {
+      return state.exams
+        .map((ex) => {
+          const course = state.courses.find((c) => c.id === ex.courseId);
+          const period = state.periods.find((p) => p.id === ex.periodId);
+          if (!course || !period) return null;
+          return {
+            ...ex,
+            course,
+            period,
+            typeInfo: EXAM_TYPES[ex.examType] || EXAM_TYPES.DIGER,
+            cd: computeExamCountdown(ex)
+          };
+        })
+        .filter(Boolean)
+        .sort((a, b) => a.cd.sortKey - b.cd.sortKey);
+    }
+
+    // --- Tarayıcı Bildirimleri ---
+    let firedNotifKeys = new Set();
+    function checkBrowserNotifications() {
+      if (!state.preferences.notificationsEnabled) return;
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      const daysSet = new Set(state.preferences.reminderDaysBefore || [7, 3, 1, 0]);
+      const list = enrichedExams().filter((e) => e.reminderEnabled !== false && e.cd.isUpcoming);
+      for (const ex of list) {
+        if (daysSet.has(ex.cd.daysRemaining)) {
+          const key = `${ex.id}_${todayISO()}`;
+          if (!firedNotifKeys.has(key)) {
+            firedNotifKeys.add(key);
+            const title = ex.cd.daysRemaining === 0
+              ? `BUGÜN SINAVIN VAR: ${ex.course.name}`
+              : `${ex.cd.daysRemaining} Gün Kaldı: ${ex.course.name}`;
+            new Notification(title, {
+              body: `${ex.typeInfo.label} • ${formatShortDate(ex.date)} ${ex.time}${ex.location ? " • " + ex.location : ""}`
+            });
+          }
+        }
+      }
+    }
+    setInterval(checkBrowserNotifications, 60000);
+
+    // --- Firebase (Google Hesabı + Cloud Firestore) ---
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let fbMod = null;
+    let unsubCloudSnapshot = null;
+    let syncTimer = null;
+    let isApplyingCloudUpdate = false;
+
+    function getActiveFirebaseConfig() {
+      if (DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
+        return DEFAULT_FIREBASE_CONFIG;
+      }
+      try {
+        const saved = localStorage.getItem(FIREBASE_CFG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    async function initFirebaseIfConfigured() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg) {
+        ui.syncStatus = "Yerel Mod";
+        render();
+        return;
+      }
+      try {
+        ui.syncStatus = "Bağlanıyor...";
+        render();
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
+        ]);
+        fbMod = { ...appMod, ...authMod, ...fsMod };
+        fbApp = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
+        fbAuth = authMod.getAuth(fbApp);
+        fbDb = fsMod.getFirestore(fbApp);
+
+        authMod.onAuthStateChanged(fbAuth, async (user) => {
+          if (unsubCloudSnapshot) {
+            unsubCloudSnapshot();
+            unsubCloudSnapshot = null;
+          }
+          if (user) {
+            ui.cloudUser = {
+              uid: user.uid,
+              name: user.displayName || "Google Kullanıcısı",
+              email: user.email || "",
+              photoURL: user.photoURL || ""
+            };
+            ui.syncStatus = "Senkronize Ediliyor...";
+            render();
+            await attachCloudSync(user.uid);
+          } else {
+            ui.cloudUser = null;
+            ui.syncStatus = "Giriş Bekleniyor";
+            render();
+          }
+        });
+      } catch (err) {
+        console.error("Firebase init error:", err);
+        ui.syncStatus = "Bağlantı Hatası";
+        render();
+      }
+    }
+
+    async function attachCloudSync(userId) {
+      if (!fbDb || !fbMod) return;
+      const docRef = fbMod.doc(fbDb, "users", userId, "akademitakvim", "state");
+      try {
+        const snap = await fbMod.getDoc(docRef);
+        if (snap.exists()) {
+          const cloudData = snap.data();
+          if ((cloudData.updatedAt || 0) > (state.updatedAt || 0) || (state.courses.length === 0 && state.periods.length === 0)) {
+            await applyCloudState(cloudData, userId);
+          } else {
+            await pushStateToCloud(userId);
+          }
+        } else {
+          await pushStateToCloud(userId);
+        }
+
+        unsubCloudSnapshot = fbMod.onSnapshot(docRef, async (liveSnap) => {
+          if (!liveSnap.exists() || isApplyingCloudUpdate) return;
+          const cloudData = liveSnap.data();
+          if ((cloudData.updatedAt || 0) > (state.updatedAt || 0) + 500) {
+            await applyCloudState(cloudData, userId);
+          }
+        });
+      } catch (err) {
+        console.error("Cloud sync error:", err);
+        ui.syncStatus = "Senkronizasyon Hatası";
+        render();
+      }
+    }
+
+    async function applyCloudState(cloudData, userId) {
+      isApplyingCloudUpdate = true;
+      try {
+        state = {
+          ...createInitialState(),
+          ...cloudData,
+          courseGrades: cloudData.courseGrades || {},
+          preferences: {
+            ...createInitialState().preferences,
+            ...(cloudData.preferences || {}),
+            gradeSettings: {
+              ...defaultGradeSettings(),
+              ...(cloudData.preferences?.gradeSettings || {})
+            }
+          }
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        applyTheme();
+
+        // Küçük dosyaları (<650KB) Firestore alt koleksiyonundan IndexedDB'ye indir
+        if (fbDb && fbMod && state.materials.length > 0) {
+          for (const mat of state.materials) {
+            if (!mat.cloudSynced) continue;
+            const existingBlob = await idbGetBlob(mat.id);
+            if (!existingBlob) {
+              const fileSnap = await fbMod.getDoc(fbMod.doc(fbDb, "users", userId, "materials", mat.id));
+              if (fileSnap.exists()) {
+                const { base64, mimeType } = fileSnap.data();
+                if (base64) {
+                  const blob = base64ToBlob(base64, mimeType || mat.mimeType);
+                  await idbPutBlob(mat.id, blob);
+                }
+              }
+            }
+          }
+        }
+
+        ui.syncStatus = "Bulut Senkronize";
+        render();
+      } finally {
+        isApplyingCloudUpdate = false;
+      }
+    }
+
+    async function pushStateToCloud(userId) {
+      if (!fbDb || !fbMod || !userId) return;
+      ui.syncStatus = "Senkronize Ediliyor...";
+      render();
+      try {
+        const docRef = fbMod.doc(fbDb, "users", userId, "akademitakvim", "state");
+        await fbMod.setDoc(docRef, JSON.parse(JSON.stringify(state)));
+        ui.syncStatus = "Bulut Senkronize";
+      } catch (err) {
+        console.error("Push error:", err);
+        ui.syncStatus = "Senkronizasyon Hatası";
+      }
+      render();
+    }
+
+    async function syncMaterialBlobToCloud(mat, blob) {
+      if (!ui.cloudUser || !fbDb || !fbMod) return false;
+      if (blob.size > MAX_CLOUD_FILE_BYTES) return false;
+      try {
+        const base64 = await blobToBase64(blob);
+        await fbMod.setDoc(fbMod.doc(fbDb, "users", ui.cloudUser.uid, "materials", mat.id), {
+          base64,
+          mimeType: mat.mimeType,
+          updatedAt: Date.now()
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function scheduleCloudSync() {
+      if (!ui.cloudUser || !fbDb || isApplyingCloudUpdate) return;
+      clearTimeout(syncTimer);
+      ui.syncStatus = "Kaydediliyor...";
+      syncTimer = setTimeout(() => {
+        pushStateToCloud(ui.cloudUser.uid);
+      }, 750);
+    }
+
+    async function signInWithGoogle() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg) {
+        openFirebaseConfigModal();
+        return;
+      }
+      if (!fbAuth || !fbMod) {
+        await initFirebaseIfConfigured();
+      }
+      if (!fbAuth || !fbMod) {
+        showToast("Firebase başlatılamadı. Yapılandırmayı kontrol edin.");
+        return;
+      }
+      const provider = new fbMod.GoogleAuthProvider();
+      try {
+        await fbMod.signInWithPopup(fbAuth, provider);
+        showToast("Google hesabıyla giriş yapıldı");
+      } catch (err) {
+        if (err?.code === "auth/popup-blocked") {
+          await fbMod.signInWithRedirect(fbAuth, provider);
+        } else {
+          showToast("Giriş hatası: " + (err?.message || err));
+        }
+      }
+    }
+
+    async function signOutGoogle() {
+      if (fbAuth && fbMod) {
+        await fbMod.signOut(fbAuth);
+        showToast("Google hesabından çıkış yapıldı");
+      }
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function base64ToBlob(base64, mimeType) {
+      const bin = atob(base64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return new Blob([bytes], { type: mimeType });
+    }
+
+    // --- Yedekleme & Geri Yükleme (ZIP + JSON) ---
+    async function exportFullBackup() {
+      const dateStamp = todayISO().replaceAll("-", "");
+      if (window.JSZip) {
+        showToast("Tam yedek (.zip) hazırlanıyor...");
+        const zip = new window.JSZip();
+        zip.file("backup.json", JSON.stringify(state, null, 2));
+        const filesFolder = zip.folder("files");
+        for (const mat of state.materials) {
+          const blob = await idbGetBlob(mat.id);
+          if (blob) {
+            filesFolder.file(mat.storedKey || mat.id, blob);
+          }
+        }
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        triggerDownload(zipBlob, `akademitakvim_tam_yedek_${dateStamp}.zip`);
+        showToast("Tam yedek (veriler ve materyaller) indirildi");
+      } else {
+        const jsonBlob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        triggerDownload(jsonBlob, `akademitakvim_yedek_${dateStamp}.json`);
+        showToast("JSON yedeği indirildi");
+      }
+    }
+
+    async function importFullBackup(file) {
+      try {
+        if (file.name.toLowerCase().endsWith(".zip") && window.JSZip) {
+          const zip = await window.JSZip.loadAsync(file);
+          const jsonFile = zip.file("backup.json");
+          if (!jsonFile) throw new Error("ZIP içinde backup.json bulunamadı.");
+          const rawJson = await jsonFile.async("string");
+          const parsed = JSON.parse(rawJson);
+          if (!Array.isArray(parsed.courses) || !Array.isArray(parsed.periods)) {
+            throw new Error("Geçersiz yedek formatı.");
+          }
+          await idbClearAll();
+          for (const mat of (parsed.materials || [])) {
+            const entry = zip.file(`files/${mat.storedKey || mat.id}`);
+            if (entry) {
+              const blob = await entry.async("blob");
+              await idbPutBlob(mat.id, blob);
+            }
+          }
+          state = { ...createInitialState(), ...parsed };
+        } else {
+          const rawText = await file.text();
+          const parsed = JSON.parse(rawText);
+          if (!Array.isArray(parsed.courses) || !Array.isArray(parsed.periods)) {
+            throw new Error("Geçersiz JSON yedek dosyası.");
+          }
+          state = { ...createInitialState(), ...parsed };
+        }
+        state.courses.forEach((c) => ensureCourseCategories(c.id));
+        applyTheme();
+        persistState();
+        showToast(`Geri yüklendi: ${state.courses.length} ders, ${state.exams.length} sınav, ${state.materials.length} materyal`);
+      } catch (err) {
+        showToast("Geri yükleme hatası: " + (err?.message || err));
+      }
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+
+    // --- Sayfa & Görünüm Render Motoru ---
+    function render() {
+      applyTheme();
+      const root = document.getElementById("app");
+      const exams = enrichedExams();
+      const activePeriod = state.periods.find((p) => p.isActive) || state.periods[0] || null;
+      const todayActive = exams.filter((e) => e.cd.status === "TODAY_UPCOMING");
+      const upcoming = exams.filter((e) => e.cd.isUpcoming);
+      const past = exams.filter((e) => e.cd.isPast).reverse();
+      const nearest = upcoming[0] || null;
+
+      const tabTitles = {
+        home: "Ana Sayfa",
+        calendar: "Sınav Takvimi",
+        courses: "Dersler & Çalışma Alanları",
+        grades: "Notlarım & Ortalama Hesaplama",
+        exams: "Sınavlar & Dönemler",
+        settings: "Ayarlar & Bulut Yedek",
+        workspace: (state.courses.find((c) => c.id === ui.workspaceCourseId)?.name || "Çalışma Alanı")
+      };
+
+      const navItems = [
+        { id: "home", label: "Ana Sayfa", icon: "🏠" },
+        { id: "calendar", label: "Takvim", icon: "📅" },
+        { id: "courses", label: "Dersler", icon: "📚" },
+        { id: "grades", label: "Notlarım", icon: "🎓" },
+        { id: "exams", label: "Sınavlar", icon: "📝" },
+        { id: "settings", label: "Ayarlar", icon: "⚙️" }
+      ];
+
+      let mainHtml = "";
+      if (ui.tab === "home") mainHtml = renderDashboard(exams, activePeriod, todayActive, upcoming, past, nearest);
+      else if (ui.tab === "calendar") mainHtml = renderCalendar(exams);
+      else if (ui.tab === "courses") mainHtml = renderCourses(exams);
+      else if (ui.tab === "grades") mainHtml = renderGrades();
+      else if (ui.tab === "exams") mainHtml = renderExams(exams);
+      else if (ui.tab === "settings") mainHtml = renderSettings(exams);
+      else if (ui.tab === "workspace") mainHtml = renderWorkspace(exams);
+
+      const googleBtnHtml = ui.cloudUser
+        ? `<button class="google-pill" data-action="open-account-modal" title="Google Hesabı & Senkronizasyon">
+             ${ui.cloudUser.photoURL ? `<img class="google-avatar" src="${esc(ui.cloudUser.photoURL)}" alt="" />` : `<span>🟢</span>`}
+             <span class="ellipsis" style="max-width:110px;">${esc(ui.cloudUser.name.split(" ")[0])}</span>
+             <span class="small muted">${esc(ui.syncStatus)}</span>
+           </button>`
+        : `<button class="google-pill" data-action="google-login">
+             <span>🔵</span>
+             <span>Google ile Giriş</span>
+           </button>`;
+
+      root.innerHTML = `
+        <div class="app-shell">
+          <aside class="sidebar">
+            <div class="brand">
+              <div class="brand-icon">AT</div>
+              <div>
+                <div class="brand-title">AkademiTakvim</div>
+                <div class="brand-sub">Sınav &amp; Çalışma Arşivi</div>
+              </div>
+            </div>
+            ${navItems.map((n) => `
+              <button class="nav-btn ${(ui.tab === n.id || (ui.tab === "workspace" && n.id === "courses")) ? "active" : ""}" data-nav="${n.id}">
+                <span>${n.icon}</span><span>${n.label}</span>
+              </button>
+            `).join("")}
+            <div class="sidebar-footer">
+              <div class="small muted">Durum: <strong>${esc(ui.syncStatus)}</strong></div>
+              <button class="btn btn-primary" data-action="open-exam-modal">+ Sınav Ekle</button>
+              <button class="btn btn-outline" data-action="open-course-modal">+ Ders Ekle</button>
+            </div>
+          </aside>
+
+          <div class="main-area">
+            <header class="topbar">
+              <div class="topbar-left">
+                <div class="topbar-title">${esc(tabTitles[ui.tab] || "AkademiTakvim")}</div>
+                <div class="topbar-date">${esc(formatFullDate(todayISO()))}</div>
+              </div>
+              <div class="topbar-right">
+                ${googleBtnHtml}
+                <button class="btn btn-tonal btn-sm" data-action="open-exam-modal">+ Sınav</button>
+              </div>
+            </header>
+
+            <main class="content-container">
+              ${mainHtml}
+            </main>
+          </div>
+        </div>
+
+        <nav class="bottom-nav">
+          ${navItems.map((n) => `
+            <button class="bottom-nav-btn ${(ui.tab === n.id || (ui.tab === "workspace" && n.id === "courses")) ? "active" : ""}" data-nav="${n.id}">
+              <span style="font-size:17px;">${n.icon}</span>
+              <span>${n.label}</span>
+            </button>
+          `).join("")}
+        </nav>
+      `;
+    }
+
+    function renderExamCard(ex) {
+      const courseColor = COURSE_COLORS[(ex.course.colorIndex || 0) % COURSE_COLORS.length];
+      const pillBg = ex.cd.status === "TODAY_UPCOMING" ? "var(--crimson)" : (ex.cd.isPast ? "var(--surface-alt)" : (ex.cd.daysRemaining <= 1 ? "var(--amber-soft)" : "var(--emerald-soft)"));
+      const pillColor = ex.cd.status === "TODAY_UPCOMING" ? "#FFFFFF" : (ex.cd.isPast ? "var(--text-muted)" : (ex.cd.daysRemaining <= 1 ? "var(--amber)" : "var(--emerald)"));
+
+      return `
+        <div class="card-flat row-between" style="cursor:pointer; opacity:${ex.cd.isPast ? "0.7" : "1"}; border-left:4px solid ${ex.cd.isPast ? "var(--border)" : courseColor};" data-open-exam="${esc(ex.id)}">
+          <div class="col" style="min-width:0; flex:1;">
+            <div class="row" style="flex-wrap:wrap; gap:6px;">
+              ${ex.course.code ? `<span class="small bold" style="color:var(--primary);">${esc(ex.course.code)}</span>` : ""}
+              <span class="badge" style="background:${ex.typeInfo.color}22; color:${ex.typeInfo.color};">${esc(ex.typeInfo.label)}</span>
+              <span class="small muted">${formatCredit(ex.course.credit)} Kredi</span>
+            </div>
+            <div class="bold ellipsis" style="font-size:15px;">${esc(ex.course.name)}</div>
+            <div class="small muted">📅 ${formatShortDate(ex.date)} • ⏰ ${esc(ex.time)}${ex.location ? ` • 📍 ${esc(ex.location)}` : ""}</div>
+          </div>
+          <div class="col" style="align-items:flex-end;">
+            <span class="badge" style="background:${pillBg}; color:${pillColor}; padding:5px 10px; border-radius:999px;">${esc(ex.cd.badge)}</span>
+            <button class="btn btn-outline btn-sm" style="margin-top:4px;" data-open-workspace="${esc(ex.course.id)}" data-stop-prop="1">📚 Notlar</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDashboard(exams, activePeriod, todayActive, upcoming, past, nearest) {
+      const totalCredits = state.courses.reduce((s, c) => s + (Number(c.credit) || 0), 0);
+      const periodCd = activePeriod ? computePeriodCountdown(activePeriod) : null;
+      const gpaSummary = computeOverallGpaSummary();
+
+      // SVG Donut Hesapları
+      const totalEx = exams.length;
+      const doneEx = past.length;
+      const upEx = upcoming.length;
+      const donePct = totalEx ? Math.round((doneEx / totalEx) * 100) : 0;
+      const r = 34;
+      const circ = 2 * Math.PI * r;
+      const doneLen = totalEx ? (doneEx / totalEx) * circ : 0;
+
+      // Sınav türü dağılımı
+      const typeCounts = Object.keys(EXAM_TYPES)
+        .map((k) => ({ key: k, ...EXAM_TYPES[k], count: exams.filter((e) => e.examType === k).length }))
+        .filter((x) => x.count > 0);
+      const maxTypeCount = Math.max(1, ...typeCounts.map((t) => t.count));
+
+      return `
+        ${todayActive.length > 0 ? `
+          <div class="urgent-banner col">
+            <div class="row-between">
+              <div>
+                <div style="font-size:17px; font-weight:800;">🚨 BUGÜN SINAVIN VAR!</div>
+                <div class="small" style="opacity:0.9;">Bugün ${todayActive.length} sınavın bulunuyor. Başarılar!</div>
+              </div>
+            </div>
+            ${todayActive.map((ex) => `
+              <div class="row-between" style="background:rgba(255,255,255,0.16); padding:10px 12px; border-radius:12px; cursor:pointer;" data-open-exam="${esc(ex.id)}">
+                <div>
+                  <div class="bold">${esc(ex.course.name)} (${esc(ex.typeInfo.label)})</div>
+                  <div class="small">Saat ${esc(ex.time)}${ex.location ? ` • ${esc(ex.location)}` : ""}</div>
+                </div>
+                <div class="row">
+                  <button class="btn btn-white btn-sm" data-open-workspace="${esc(ex.course.id)}" data-stop-prop="1">Çıkmışlar</button>
+                  <span class="badge" style="background:#FFF; color:#DC2626;">${esc(ex.cd.detail)}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        <div class="card">
+          ${activePeriod ? `
+            <div class="col" style="gap:10px;">
+              <div class="row-between">
+                <div>
+                  <div class="small muted">Aktif Sınav Dönemi</div>
+                  <div style="font-size:17px; font-weight:800;">${esc(activePeriod.name)}</div>
+                </div>
+                <div class="row">
+                  ${state.periods.length > 1 ? `<button class="btn btn-outline btn-sm" data-action="open-switch-period">Değiştir</button>` : ""}
+                  <button class="btn btn-tonal btn-sm" data-action="open-period-modal">+ Yeni Dönem</button>
+                </div>
+              </div>
+              <div class="row-between">
+                <span class="small muted">📅 ${formatDateRange(activePeriod.startDate, activePeriod.endDate)}</span>
+                <span class="badge" style="background:var(--secondary-soft); color:var(--secondary);">${esc(periodCd.label)}</span>
+              </div>
+              <div class="progress-track"><div class="progress-fill" style="width:${periodCd.progress}%;"></div></div>
+              ${periodCd.status === "ACTIVE" ? `<div class="small muted">${periodCd.elapsed}. gün / ${periodCd.totalDays} günlük dönem (%${periodCd.progress})</div>` : ""}
+            </div>
+          ` : `
+            <div class="row-between">
+              <div>
+                <div class="bold">Aktif Sınav Dönemi Yok</div>
+                <div class="small muted">2026 Güz Vize gibi ilk sınav döneminizi oluşturun.</div>
+              </div>
+              <button class="btn btn-primary" data-action="open-period-modal">Dönem Oluştur</button>
+            </div>
+          `}
+        </div>
+
+        <div class="hero-card">
+          ${nearest ? `
+            <div class="col" style="gap:12px;">
+              <div class="row-between">
+                <span class="badge" style="background:rgba(255,255,255,0.16); color:#93C5FD;">EN YAKIN SINAV</span>
+                <span class="badge" style="background:rgba(255,255,255,0.16); color:#FFFFFF;">${esc(nearest.typeInfo.label)}</span>
+              </div>
+              <div class="row-between" style="align-items:flex-end;">
+                <div style="min-width:0; flex:1;">
+                  <div class="small" style="color:#93C5FD;">${nearest.course.code ? esc(nearest.course.code) + " • " : ""}${formatCredit(nearest.course.credit)} Kredi</div>
+                  <div style="font-size:22px; font-weight:800; line-height:1.2; margin-top:4px;">${esc(nearest.course.name)}</div>
+                  <div class="small" style="margin-top:8px; opacity:0.9;">
+                    📅 ${formatFullDate(nearest.date)} • ⏰ ${esc(nearest.time)}${nearest.location ? ` • 📍 ${esc(nearest.location)}` : ""}
+                  </div>
+                </div>
+                <div style="background:#FFFFFF; color:#0F2342; border-radius:16px; padding:10px 16px; text-align:center; min-width:86px;">
+                  <div style="font-size:26px; font-weight:900; line-height:1;">${nearest.cd.daysRemaining === 0 ? "BUGÜN" : nearest.cd.daysRemaining}</div>
+                  <div style="font-size:10px; font-weight:800; margin-top:3px; color:#1B365D;">${nearest.cd.daysRemaining > 0 ? "GÜN KALDI" : esc(nearest.cd.detail)}</div>
+                </div>
+              </div>
+              <div class="wrap" style="padding-top:4px;">
+                <button class="btn btn-white btn-sm" data-open-workspace="${esc(nearest.course.id)}">📚 Ders Çalışma Alanına Git</button>
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#FFF;" data-open-workspace="${esc(nearest.course.id)}" data-workspace-focus="PAST_EXAMS">📝 Çıkmış Sorular</button>
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#FFF;" data-open-exam="${esc(nearest.id)}">Detaylar</button>
+              </div>
+            </div>
+          ` : `
+            <div class="col" style="gap:10px;">
+              <div class="small" style="color:#93C5FD; font-weight:700;">EN YAKIN SINAV</div>
+              <div style="font-size:20px; font-weight:800;">Henüz yaklaşan sınavınız yok</div>
+              <div class="small" style="opacity:0.85;">Derslerinizi ve sınavlarınızı ekleyin; geri sayım, takvim ve çalışma arşivi otomatik hazır olsun.</div>
+              <div>
+                <button class="btn btn-white" data-action="open-exam-modal">+ İlk Sınavı Ekle</button>
+              </div>
+            </div>
+          `}
+        </div>
+
+        <div class="card col" style="gap:14px;">
+          <div class="row-between">
+            <div class="bold" style="font-size:16px;">📊 Akademik Özet ve İstatistikler</div>
+            <button class="btn btn-outline btn-sm" data-action="toggle-charts">${ui.showCharts ? "Grafikleri Gizle" : "Grafikleri Göster"}</button>
+          </div>
+          <div class="grid-3">
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px; cursor:pointer;" data-nav="courses">
+              <div class="small muted">Toplam Ders</div>
+              <div style="font-size:20px; font-weight:800;">${state.courses.length}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px; cursor:pointer;" data-nav="courses">
+              <div class="small muted">Toplam Kredi</div>
+              <div style="font-size:20px; font-weight:800;">${formatCredit(totalCredits)}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px;">
+              <div class="small muted">Yaklaşan Sınav</div>
+              <div style="font-size:20px; font-weight:800;">${upEx}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px;">
+              <div class="small muted">Tamamlanan</div>
+              <div style="font-size:20px; font-weight:800;">${doneEx}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px;">
+              <div class="small muted">Dönem Durumu</div>
+              <div style="font-size:16px; font-weight:800;">${periodCd ? esc(periodCd.shortLabel) : "Yok"}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px; cursor:pointer;" data-nav="grades">
+              <div class="small muted">GANO / Ortalama</div>
+              <div style="font-size:18px; font-weight:800; color:var(--primary);">${gpaSummary.cumulativeGpa !== null ? gpaSummary.cumulativeGpa.toFixed(2) : (gpaSummary.termGpa !== null ? gpaSummary.termGpa.toFixed(2) : "Not Gir")}</div>
+              <div class="small muted">${gpaSummary.termAvg100 !== null ? `100'lük: ${gpaSummary.termAvg100.toFixed(1)}` : "Hesapla →"}</div>
+            </div>
+            <div class="card-flat" style="background:var(--surface-alt); padding:12px;">
+              <div class="small muted">Arşiv Materyali</div>
+              <div style="font-size:20px; font-weight:800;">${state.materials.length}</div>
+            </div>
+          </div>
+
+          ${ui.showCharts ? `
+            <div class="grid-2">
+              <div class="card-flat row" style="background:var(--surface-alt); gap:16px;">
+                <svg width="88" height="88" viewBox="0 0 88 88" style="flex-shrink:0;">
+                  <circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--border)" stroke-width="10"/>
+                  <circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--secondary)" stroke-width="10"
+                    stroke-dasharray="${doneLen} ${circ}" transform="rotate(-90 44 44)" stroke-linecap="round"/>
+                  <text x="44" y="48" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="800">%${donePct}</text>
+                </svg>
+                <div class="col" style="flex:1;">
+                  <div class="bold small">Sınav İlerlemesi</div>
+                  <div class="small muted">Yaklaşan: <strong>${upEx}</strong></div>
+                  <div class="small muted">Tamamlanan: <strong>${doneEx}</strong></div>
+                  <div class="small muted">Toplam: <strong>${totalEx}</strong></div>
+                </div>
+              </div>
+              <div class="card-flat col" style="background:var(--surface-alt);">
+                <div class="bold small">Sınav Türü Dağılımı</div>
+                ${typeCounts.length === 0 ? `<div class="small muted">Henüz sınav yok.</div>` : typeCounts.map((t) => `
+                  <div class="row" style="gap:8px;">
+                    <span class="small" style="width:92px;">${esc(t.label)}</span>
+                    <div class="progress-track" style="flex:1; height:9px;">
+                      <div style="height:100%; width:${Math.round((t.count / maxTypeCount) * 100)}%; background:${t.color}; border-radius:999px;"></div>
+                    </div>
+                    <strong class="small">${t.count}</strong>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="row-between">
+          <div>
+            <div class="bold" style="font-size:18px;">Yaklaşan Sınavlar</div>
+            <div class="small muted">${upcoming.length} sınav tarih sırasına göre listeleniyor</div>
+          </div>
+          ${upcoming.length ? `<button class="btn btn-outline btn-sm" data-nav="exams">Tümünü Gör</button>` : ""}
+        </div>
+
+        ${upcoming.length === 0 ? `
+          <div class="card col" style="align-items:center; text-align:center; padding:28px;">
+            <div class="bold">Yaklaşan Sınav Bulunmuyor</div>
+            <div class="small muted">Yeni bir dönem, ders ve sınav ekleyerek takibinizi başlatın.</div>
+            <button class="btn btn-primary" style="margin-top:8px;" data-action="open-exam-modal">+ Sınav Ekle</button>
+          </div>
+        ` : `<div class="col" style="gap:10px;">${upcoming.slice(0, 6).map(renderExamCard).join("")}</div>`}
+
+        ${past.length > 0 ? `
+          <div class="card-flat" style="cursor:pointer;" data-action="toggle-past-dashboard">
+            <div class="row-between">
+              <div class="bold">Geçmiş Sınavlar (${past.length})</div>
+              <span class="small muted">${ui.showPastOnDashboard ? "Gizle ▲" : "Göster ▼"}</span>
+            </div>
+          </div>
+          ${ui.showPastOnDashboard ? `<div class="col" style="gap:10px;">${past.map(renderExamCard).join("")}</div>` : ""}
+        ` : ""}
+      `;
+    }
+
+    function renderCalendar(exams) {
+      const tIso = todayISO();
+      const byDate = {};
+      exams.forEach((e) => { (byDate[e.date] ||= []).push(e); });
+
+      const [yy, mm] = ui.calendarMonth.split("-").map(Number);
+      const firstOfMonth = new Date(yy, mm - 1, 1);
+      const leading = (firstOfMonth.getDay() + 6) % 7;
+      const daysInMonth = new Date(yy, mm, 0).getDate();
+      const selectedExams = byDate[ui.calendarSelectedDate] || [];
+
+      let bodyHtml = "";
+      if (ui.calendarView === "monthly") {
+        let cells = "";
+        for (let i = 0; i < leading; i++) cells += `<div></div>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${yy}-${String(mm).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+          const list = byDate[iso] || [];
+          const cls = [
+            "cal-day",
+            list.length ? "has-exams" : "",
+            iso === tIso ? "today" : "",
+            iso === ui.calendarSelectedDate ? "selected" : ""
+          ].filter(Boolean).join(" ");
+          cells += `
+            <button class="${cls}" data-cal-select="${iso}">
+              <span>${d}</span>
+              <div class="cal-dots">
+                ${list.slice(0, 3).map((e) => `<span class="cal-dot" style="background:${iso === ui.calendarSelectedDate ? "#FFF" : e.typeInfo.color}; opacity:${e.cd.isPast ? "0.45" : "1"};"></span>`).join("")}
+              </div>
+            </button>
+          `;
+        }
+
+        bodyHtml = `
+          <div class="card col">
+            <div class="row-between">
+              <button class="btn btn-outline btn-sm" data-cal-month="-1">◀</button>
+              <div class="bold" style="font-size:17px;">${TR_MONTHS[mm - 1]} ${yy}</div>
+              <button class="btn btn-outline btn-sm" data-cal-month="1">▶</button>
+            </div>
+            <div class="cal-grid">
+              ${TR_DAYS_SHORT_MON.map((n) => `<div class="cal-head">${n}</div>`).join("")}
+              ${cells}
+            </div>
+            <div class="divider"></div>
+            <div class="wrap" style="justify-content:center;">
+              ${["VIZE", "FINAL", "BUTUNLEME", "QUIZ"].map((k) => `
+                <span class="row small muted" style="gap:4px;">
+                  <span class="cal-dot" style="background:${EXAM_TYPES[k].color};"></span>${EXAM_TYPES[k].label}
+                </span>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="row-between">
+            <div>
+              <div class="bold">${formatFullDate(ui.calendarSelectedDate)}</div>
+              <div class="small muted">${selectedExams.length} sınav planlandı</div>
+            </div>
+            <button class="btn btn-tonal btn-sm" data-action="open-exam-modal" data-default-date="${ui.calendarSelectedDate}">+ Bu Güne Ekle</button>
+          </div>
+          ${selectedExams.length === 0 ? `<div class="card-flat small muted">Seçili günde sınav yok.</div>` : selectedExams.map(renderExamCard).join("")}
+        `;
+      } else if (ui.calendarView === "weekly") {
+        const sel = parseISO(ui.calendarSelectedDate);
+        const offsetMon = (sel.getDay() + 6) % 7;
+        const mon = new Date(sel);
+        mon.setDate(sel.getDate() - offsetMon);
+        const weekDays = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(mon);
+          d.setDate(mon.getDate() + i);
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        });
+        bodyHtml = `
+          <div class="card col">
+            <div class="row-between">
+              <button class="btn btn-outline btn-sm" data-cal-shift="-7">◀ Önceki Hafta</button>
+              <div class="bold">${formatDateRange(weekDays[0], weekDays[6])}</div>
+              <button class="btn btn-outline btn-sm" data-cal-shift="7">Sonraki ▶</button>
+            </div>
+            <div class="cal-grid">
+              ${weekDays.map((iso, i) => {
+                const cnt = (byDate[iso] || []).length;
+                const active = iso === ui.calendarSelectedDate;
+                return `
+                  <button class="cal-day ${active ? "selected" : (iso === tIso ? "today" : "has-exams")}" data-cal-select="${iso}">
+                    <span class="small">${TR_DAYS_SHORT_MON[i]}</span>
+                    <span>${parseISO(iso).getDate()}</span>
+                    <span class="small">${cnt ? cnt + " snv" : ""}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+          ${weekDays.map((iso) => {
+            const list = byDate[iso] || [];
+            if (!list.length) return "";
+            return `
+              <div class="bold small" style="color:${iso === tIso ? "var(--crimson)" : "var(--primary)"};">${formatFullDate(iso)}</div>
+              ${list.map(renderExamCard).join("")}
+            `;
+          }).join("") || `<div class="card-flat small muted">Bu haftada kayıtlı sınav yok.</div>`}
+        `;
+      } else {
+        bodyHtml = `
+          <div class="card row-between">
+            <button class="btn btn-outline btn-sm" data-cal-shift="-1">◀ Önceki Gün</button>
+            <div style="text-align:center;">
+              <div class="bold">${formatFullDate(ui.calendarSelectedDate)}</div>
+              <div class="small muted">${selectedExams.length} sınav</div>
+            </div>
+            <button class="btn btn-outline btn-sm" data-cal-shift="1">Sonraki Gün ▶</button>
+          </div>
+          ${selectedExams.length === 0 ? `
+            <div class="card col" style="align-items:center; padding:24px;">
+              <div class="muted small">Bu günde sınav yok.</div>
+              <button class="btn btn-primary btn-sm" data-action="open-exam-modal" data-default-date="${ui.calendarSelectedDate}">+ Bu Güne Sınav Ekle</button>
+            </div>
+          ` : selectedExams.map(renderExamCard).join("")}
+        `;
+      }
+
+      return `
+        <div class="row-between">
+          <div class="wrap">
+            <button class="chip ${ui.calendarView === "monthly" ? "selected" : ""}" data-cal-view="monthly">Aylık</button>
+            <button class="chip ${ui.calendarView === "weekly" ? "selected" : ""}" data-cal-view="weekly">Haftalık</button>
+            <button class="chip ${ui.calendarView === "daily" ? "selected" : ""}" data-cal-view="daily">Günlük</button>
+          </div>
+          <button class="btn btn-outline btn-sm" data-cal-today="1">Bugüne Git</button>
+        </div>
+        ${bodyHtml}
+      `;
+    }
+
+    function renderCourses(exams) {
+      const q = ui.coursesSearch.trim().toLowerCase();
+      const totalCredits = state.courses.reduce((s, c) => s + (Number(c.credit) || 0), 0);
+      const filtered = state.courses.filter((c) =>
+        !q || c.name.toLowerCase().includes(q) || (c.code || "").toLowerCase().includes(q)
+      );
+
+      return `
+        <div class="card row-between" style="background:var(--primary-soft); border-color:transparent;">
+          <div class="row" style="gap:24px;">
+            <div>
+              <div style="font-size:24px; font-weight:900; color:var(--primary);">${state.courses.length}</div>
+              <div class="small bold" style="color:var(--primary);">Toplam Ders</div>
+            </div>
+            <div>
+              <div style="font-size:24px; font-weight:900; color:var(--primary);">${formatCredit(totalCredits)}</div>
+              <div class="small bold" style="color:var(--primary);">Toplam Kredi</div>
+            </div>
+          </div>
+          <button class="btn btn-primary" data-action="open-course-modal">+ Yeni Ders Ekle</button>
+        </div>
+
+        <input class="input" type="search" placeholder="Ders adı veya kodu ile ara..." value="${esc(ui.coursesSearch)}" data-bind="coursesSearch" />
+
+        ${filtered.length === 0 ? `
+          <div class="card col" style="align-items:center; text-align:center; padding:28px;">
+            <div class="bold">${state.courses.length === 0 ? "Henüz Ders Eklenmemiş" : "Arama Sonucu Bulunamadı"}</div>
+            <div class="small muted">Ders eklediğinizde hem sınavlarda otomatik kredi kullanılır hem de özel çalışma alanı ve materyal arşivi açılır.</div>
+            ${state.courses.length === 0 ? `<button class="btn btn-primary" style="margin-top:8px;" data-action="open-course-modal">+ İlk Dersi Ekle</button>` : ""}
+          </div>
+        ` : filtered.map((c) => {
+          const color = COURSE_COLORS[(c.colorIndex || 0) % COURSE_COLORS.length];
+          const examCount = exams.filter((e) => e.courseId === c.id).length;
+          const matCount = state.materials.filter((m) => m.courseId === c.id).length;
+          const gSum = computeCourseGradeSummary(c.id);
+          const gColors = letterBadgeColors(gSum.letter, gSum.passing);
+          return `
+            <div class="card row-between" style="border-left:5px solid ${color}; cursor:pointer;" data-open-workspace="${esc(c.id)}">
+              <div class="col" style="flex:1; min-width:0;">
+                <div class="row" style="flex-wrap:wrap; gap:6px;">
+                  ${c.code ? `<span class="badge" style="background:${color}22; color:${color};">${esc(c.code)}</span>` : ""}
+                  <span class="badge" style="background:var(--surface-alt);">${formatCredit(c.credit)} Kredi</span>
+                  <span class="badge" style="background:var(--secondary-soft); color:var(--secondary);">${examCount} Sınav</span>
+                  <span class="badge" style="background:var(--primary-soft); color:var(--primary);">${matCount} Materyal</span>
+                  ${gSum.letter ? `<span class="badge" style="background:${gColors.bg}; color:${gColors.fg};">${esc(gSum.letter)}${gSum.isComplete ? ` (${gSum.earnedPoints.toFixed(1)})` : ""}</span>` : (gSum.enteredWeight > 0 ? `<span class="badge" style="background:var(--surface-alt);">${gSum.earnedPoints.toFixed(1)} puan</span>` : "")}
+                </div>
+                <div class="bold" style="font-size:16px;">${esc(c.name)}</div>
+                ${c.description ? `<div class="small muted ellipsis">${esc(c.description)}</div>` : ""}
+              </div>
+              <div class="row" data-stop-prop="1" style="flex-wrap:wrap;">
+                <button class="btn btn-outline btn-sm" data-open-grade="${esc(c.id)}">🎓 Not Gir</button>
+                <button class="btn btn-tonal btn-sm" data-open-workspace="${esc(c.id)}">Çalışma Alanı</button>
+                <button class="btn btn-outline btn-sm" data-edit-course="${esc(c.id)}">Düzenle</button>
+                <button class="btn btn-danger btn-sm" data-delete-course="${esc(c.id)}">Sil</button>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function renderGrades() {
+      const gpa = computeOverallGpaSummary();
+      const gs = getGradeSettings();
+
+      return `
+        <div class="hero-card col" style="gap:14px;">
+          <div class="row-between">
+            <div>
+              <div class="small" style="color:#93C5FD; font-weight:700;">AKADEMİK BAŞARI &amp; ORTALAMA ÖZETİ</div>
+              <div style="font-size:24px; font-weight:900; margin-top:4px;">
+                ${gpa.cumulativeGpa !== null ? `GANO: ${gpa.cumulativeGpa.toFixed(2)} / 4.00` : "Henüz Not Girilmedi"}
+              </div>
+              <div class="small" style="opacity:0.88;">
+                ${gpa.termGpa !== null ? `Bu Dönem Ort.: ${gpa.termGpa.toFixed(2)} (4'lük) • ${gpa.termAvg100 !== null ? gpa.termAvg100.toFixed(1) + " (100'lük)" : "Kısmi notlar"}` : "Derslerinize vize, final, quiz veya ödev notlarınızı girerek ortalamanızı hesaplayın."}
+              </div>
+            </div>
+            <div class="wrap">
+              <button class="btn btn-white btn-sm" data-action="open-quick-calc">🧮 Hızlı Hesaplayıcı</button>
+              <button class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#FFF;" data-action="open-prior-gpa">Önceki GANO</button>
+              <button class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#FFF;" data-action="open-grade-scale">Harf Kataloğu</button>
+            </div>
+          </div>
+
+          <div class="grid-4">
+            <div style="background:rgba(255,255,255,0.12); border-radius:12px; padding:10px;">
+              <div class="small" style="opacity:0.8;">Dönem GANO</div>
+              <div style="font-size:20px; font-weight:800;">${gpa.termGpa !== null ? gpa.termGpa.toFixed(2) : "-"}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.12); border-radius:12px; padding:10px;">
+              <div class="small" style="opacity:0.8;">100'lük Ort.</div>
+              <div style="font-size:20px; font-weight:800;">${gpa.termAvg100 !== null ? gpa.termAvg100.toFixed(1) : "-"}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.12); border-radius:12px; padding:10px;">
+              <div class="small" style="opacity:0.8;">Geçilen / Notlu Kredi</div>
+              <div style="font-size:20px; font-weight:800;">${formatCredit(gpa.passedCredits)} / ${formatCredit(gpa.termCredits)}</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.12); border-radius:12px; padding:10px;">
+              <div class="small" style="opacity:0.8;">Kümülatif Kredi</div>
+              <div style="font-size:20px; font-weight:800;">${formatCredit(gpa.totalCumCredits)}</div>
+            </div>
+          </div>
+          ${gpa.priorCredits > 0 ? `<div class="small" style="color:#93C5FD;">Önceki Dönemler Dahil Edildi: ${formatCredit(gpa.priorCredits)} kredi • ${gpa.priorGpa.toFixed(2)} GANO</div>` : ""}
+        </div>
+
+        <div class="row-between">
+          <div>
+            <div class="bold" style="font-size:18px;">Ders Notları ve Hedef Hesaplama</div>
+            <div class="small muted">Her ders için ağırlıkları düzenleyebilir, bütünleme girebilir veya Finalden kaç almanız gerektiğini görebilirsiniz.</div>
+          </div>
+          <button class="btn btn-outline btn-sm" data-action="open-course-modal">+ Ders Ekle</button>
+        </div>
+
+        ${state.courses.length === 0 ? `
+          <div class="card col" style="align-items:center; text-align:center; padding:28px;">
+            <div class="bold">Not Girmek İçin Önce Ders Ekleyin</div>
+            <div class="small muted">Kayıtlı dersleriniz burada listelenir ve kredilerine göre otomatik GANO hesaplanır.</div>
+            <button class="btn btn-primary" style="margin-top:8px;" data-action="open-course-modal">+ İlk Dersi Ekle</button>
+          </div>
+        ` : state.courses.map((c) => {
+          const color = COURSE_COLORS[(c.colorIndex || 0) % COURSE_COLORS.length];
+          const sum = computeCourseGradeSummary(c.id);
+          const gColors = letterBadgeColors(sum.letter, sum.passing);
+          const ccTarget = sum.targetFinals.find((t) => t.letter === "CC") || sum.targetFinals[sum.targetFinals.length - 1];
+          const aaTarget = sum.targetFinals.find((t) => t.letter === "AA");
+
+          return `
+            <div class="card col" style="border-left:5px solid ${color}; gap:10px;">
+              <div class="row-between">
+                <div class="col" style="gap:3px; flex:1; min-width:0;">
+                  <div class="row" style="flex-wrap:wrap; gap:6px;">
+                    ${c.code ? `<span class="badge" style="background:${color}22; color:${color};">${esc(c.code)}</span>` : ""}
+                    <span class="badge" style="background:var(--surface-alt);">${formatCredit(c.credit)} Kredi</span>
+                    <span class="badge" style="background:${gColors.bg}; color:${gColors.fg};">${esc(sum.status)}</span>
+                    ${sum.usedResit ? `<span class="badge" style="background:var(--amber-soft); color:var(--amber);">Bütünleme Geçerli</span>` : ""}
+                  </div>
+                  <div class="bold" style="font-size:16px;">${esc(c.name)}</div>
+                </div>
+                <div class="row" style="gap:10px;">
+                  <div style="text-align:right;">
+                    <div style="font-size:20px; font-weight:900; color:${gColors.fg};">
+                      ${sum.letter ? `${esc(sum.letter)} (${sum.gpa.toFixed(2)})` : `${sum.earnedPoints.toFixed(1)} p`}
+                    </div>
+                    <div class="small muted">
+                      ${sum.isComplete ? `Ort: ${sum.earnedPoints.toFixed(2)} / 100` : `Girilen: %${sum.enteredWeight} / %${sum.totalWeight}`}
+                    </div>
+                  </div>
+                  <button class="btn btn-primary btn-sm" data-open-grade="${esc(c.id)}">Not Gir</button>
+                </div>
+              </div>
+
+              <div class="wrap">
+                ${sum.rec.components.map((comp) => {
+                  const hasS = comp.score !== null && comp.score !== "" && !Number.isNaN(Number(comp.score));
+                  return `<span class="chip">${esc(comp.name)} (%${comp.weight}): <strong>${hasS ? comp.score : "—"}</strong></span>`;
+                }).join("")}
+                ${sum.usedResit ? `<span class="chip selected">Bütünleme: <strong>${sum.rec.resitScore}</strong></span>` : ""}
+              </div>
+
+              ${!sum.isComplete && sum.targetFinals.length > 0 ? `
+                <div class="small" style="background:var(--surface-alt); padding:8px 12px; border-radius:10px;">
+                  🎯 <strong>Hedef Final:</strong>
+                  ${ccTarget ? `${ccTarget.letter} (${ccTarget.minScore}) için en az <strong>${ccTarget.impossible ? "100+ (Mümkün değil)" : ccTarget.neededScore}</strong>` : ""}
+                  ${aaTarget ? ` • AA (${aaTarget.minScore}) için <strong>${aaTarget.impossible ? "100+" : aaTarget.neededScore}</strong>` : ""}
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function renderExams(exams) {
+      const filtered = exams.filter((ex) => {
+        const matchP = ui.examPeriodFilter === "ALL" || ex.periodId === ui.examPeriodFilter;
+        const matchS = ui.examStatusFilter === "ALL" ||
+          (ui.examStatusFilter === "UPCOMING" && ex.cd.isUpcoming) ||
+          (ui.examStatusFilter === "TODAY" && ex.cd.isToday) ||
+          (ui.examStatusFilter === "PAST" && ex.cd.isPast);
+        const matchT = !ui.examTypeFilter || ex.examType === ui.examTypeFilter;
+        return matchP && matchS && matchT;
+      });
+
+      const selectedPeriod = ui.examPeriodFilter !== "ALL"
+        ? state.periods.find((p) => p.id === ui.examPeriodFilter)
+        : null;
+
+      return `
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Sınav Dönemleri</div>
+          <div class="row">
+            <button class="btn btn-outline btn-sm" data-action="open-period-modal">+ Yeni Dönem</button>
+            <button class="btn btn-primary btn-sm" data-action="open-exam-modal">+ Sınav Ekle</button>
+          </div>
+        </div>
+
+        <div class="wrap">
+          <button class="chip ${ui.examPeriodFilter === "ALL" ? "selected" : ""}" data-exam-period="ALL">Tüm Dönemler (${exams.length})</button>
+          ${state.periods.map((p) => `
+            <button class="chip ${ui.examPeriodFilter === p.id ? "selected" : ""}" data-exam-period="${esc(p.id)}">
+              ${esc(p.name)} ${p.isActive ? "★" : ""}
+            </button>
+          `).join("")}
+        </div>
+
+        ${selectedPeriod ? `
+          <div class="card row-between">
+            <div>
+              <div class="bold">${esc(selectedPeriod.name)} ${selectedPeriod.isActive ? `<span class="badge" style="background:var(--primary-soft); color:var(--primary);">Aktif</span>` : ""}</div>
+              <div class="small muted">${formatDateRange(selectedPeriod.startDate, selectedPeriod.endDate)}</div>
+            </div>
+            <div class="row">
+              ${!selectedPeriod.isActive ? `<button class="btn btn-tonal btn-sm" data-activate-period="${esc(selectedPeriod.id)}">Aktif Yap</button>` : ""}
+              <button class="btn btn-outline btn-sm" data-edit-period="${esc(selectedPeriod.id)}">Düzenle</button>
+              <button class="btn btn-danger btn-sm" data-delete-period="${esc(selectedPeriod.id)}">Sil</button>
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="wrap">
+          ${[
+            ["ALL", "Tümü"], ["UPCOMING", "Yaklaşan"], ["TODAY", "Bugün"], ["PAST", "Geçmiş"]
+          ].map(([k, l]) => `<button class="chip ${ui.examStatusFilter === k ? "selected" : ""}" data-exam-status="${k}">${l}</button>`).join("")}
+        </div>
+
+        <div class="wrap">
+          <button class="chip ${!ui.examTypeFilter ? "selected" : ""}" data-exam-type="">Tüm Türler</button>
+          ${Object.entries(EXAM_TYPES).map(([k, info]) => `
+            <button class="chip ${ui.examTypeFilter === k ? "selected" : ""}" data-exam-type="${k}">${esc(info.label)}</button>
+          `).join("")}
+        </div>
+
+        ${filtered.length === 0 ? `
+          <div class="card col" style="align-items:center; padding:26px;">
+            <div class="muted small">Seçili filtrelere uygun sınav bulunamadı.</div>
+            <button class="btn btn-primary btn-sm" data-action="open-exam-modal">+ Sınav Ekle</button>
+          </div>
+        ` : `<div class="col" style="gap:10px;">${filtered.map(renderExamCard).join("")}</div>`}
+      `;
+    }
+
+    function renderWorkspace(exams) {
+      const course = state.courses.find((c) => c.id === ui.workspaceCourseId);
+      if (!course) {
+        ui.tab = "courses";
+        return renderCourses(exams);
+      }
+      const categories = ensureCourseCategories(course.id).sort((a, b) => a.sortOrder - b.sortOrder);
+      const mats = state.materials.filter((m) => m.courseId === course.id);
+      const courseUpcomingExams = exams.filter((e) => e.courseId === course.id && e.cd.isUpcoming);
+
+      const pastExamCatIds = new Set(
+        categories.filter((c) => ["PAST_MIDTERM", "PAST_FINAL", "PAST_RESIT"].includes(c.kind)).map((c) => c.id)
+      );
+      const pastExamCount = mats.filter((m) => pastExamCatIds.has(m.categoryId)).length;
+      const favCount = mats.filter((m) => m.isFavorite).length;
+      const recentMats = [...mats].sort((a, b) => (b.lastOpenedAt || b.createdAt) - (a.lastOpenedAt || a.createdAt)).slice(0, 6);
+
+      const q = ui.workspaceSearch.trim().toLowerCase();
+      const filtered = mats.filter((m) => {
+        const mq = !q || m.title.toLowerCase().includes(q) || (m.description || "").toLowerCase().includes(q) || (m.originalName || "").toLowerCase().includes(q);
+        const mc = !ui.workspaceCatId || m.categoryId === ui.workspaceCatId;
+        const mt = !ui.workspaceFileType || m.fileType === ui.workspaceFileType;
+        return mq && mc && mt;
+      }).sort((a, b) => {
+        if (ui.workspaceSort === "OLDEST") return a.createdAt - b.createdAt;
+        if (ui.workspaceSort === "RECENTLY_OPENED") return (b.lastOpenedAt || 0) - (a.lastOpenedAt || 0);
+        if (ui.workspaceSort === "NAME_ASC") return a.title.localeCompare(b.title, "tr");
+        return b.createdAt - a.createdAt;
+      });
+
+      const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
+
+      const renderMaterialItem = (m) => {
+        const cat = catById[m.categoryId];
+        const isPdf = m.fileType === "PDF";
+        return `
+          <div class="card-flat row-between" style="padding:${ui.workspaceCardView ? "14px" : "10px 12px"}; cursor:pointer;" data-open-material="${esc(m.id)}">
+            <div class="row" style="flex:1; min-width:0;">
+              <div style="width:40px; height:40px; border-radius:10px; display:grid; place-items:center; flex-shrink:0; background:${isPdf ? "var(--crimson-soft)" : "var(--secondary-soft)"}; color:${isPdf ? "var(--crimson)" : "var(--secondary)"}; font-weight:800; font-size:12px;">
+                ${isPdf ? "PDF" : "IMG"}
+              </div>
+              <div class="col" style="gap:3px; min-width:0; flex:1;">
+                <div class="bold ellipsis">${esc(m.title)}</div>
+                <div class="row" style="gap:6px; flex-wrap:wrap;">
+                  <span class="badge" style="background:var(--primary-soft); color:var(--primary);">${esc(cat?.name || "Kategori")}</span>
+                  <span class="small muted">${formatSize(m.fileSizeBytes)}${isPdf && m.pageCount ? ` • ${m.pageCount} syf` : ""}${isPdf && m.lastViewedPage > 0 ? ` (Kaldığın: ${m.lastViewedPage + 1})` : ""}</span>
+                  ${m.cloudSynced ? `<span class="small" style="color:var(--secondary);" title="Google Bulutta Yedekli">☁️</span>` : ""}
+                </div>
+                ${ui.workspaceCardView && m.description ? `<div class="small muted ellipsis">${esc(m.description)}</div>` : ""}
+              </div>
+            </div>
+            <div class="row" data-stop-prop="1">
+              <button class="btn btn-outline btn-sm" data-fav-material="${esc(m.id)}" title="Favori">${m.isFavorite ? "⭐" : "☆"}</button>
+              <button class="btn btn-outline btn-sm" data-edit-material="${esc(m.id)}" title="Düzenle">✏️</button>
+              <button class="btn btn-outline btn-sm" data-move-material="${esc(m.id)}" title="Başka Derse Taşı">↪️</button>
+              <button class="btn btn-outline btn-sm" data-export-material="${esc(m.id)}" title="İndir">⬇️</button>
+              <button class="btn btn-danger btn-sm" data-delete-material="${esc(m.id)}" title="Sil">🗑️</button>
+            </div>
+          </div>
+        `;
+      };
+
+      let contentHtml = "";
+      if (mats.length === 0) {
+        contentHtml = `
+          <div class="card col" style="align-items:center; text-align:center; padding:30px;">
+            <div class="bold" style="font-size:16px;">Bu Dersin Çalışma Arşivi Henüz Boş</div>
+            <div class="small muted">PDF ders notları, çıkmış vize/final soruları, soru görselleri ve formül özetlerini yükleyin.</div>
+            <button class="btn btn-primary" style="margin-top:10px;" data-action="open-upload-material">+ İlk Materyali Yükle</button>
+          </div>
+        `;
+      } else if (filtered.length === 0) {
+        contentHtml = `<div class="card-flat small muted">Arama veya filtrelere uygun materyal bulunamadı.</div>`;
+      } else if (ui.workspaceMode === "panel") {
+        contentHtml = PANEL_SECTIONS.map((sec) => {
+          if (ui.workspaceSectionFocus && ui.workspaceSectionFocus !== sec.id) return "";
+          const items = sec.id === "FAVORITES"
+            ? filtered.filter((m) => m.isFavorite)
+            : filtered.filter((m) => (catById[m.categoryId]?.panel || "OTHER") === sec.id);
+          if (items.length === 0 && ui.workspaceSectionFocus !== sec.id) return "";
+          return `
+            <div class="col" style="gap:8px; margin-top:4px;">
+              <div class="row-between">
+                <div class="bold" style="font-size:15px;">${esc(sec.title)} (${items.length})</div>
+                ${ui.workspaceSectionFocus === sec.id ? `<button class="btn btn-outline btn-sm" data-ws-focus="">Tüm Bölümleri Göster</button>` : ""}
+              </div>
+              ${items.length === 0 ? `<div class="small muted">Bu bölümde materyal yok.</div>` : items.map(renderMaterialItem).join("")}
+            </div>
+          `;
+        }).join("");
+      } else {
+        contentHtml = `<div class="col" style="gap:8px;">${filtered.map(renderMaterialItem).join("")}</div>`;
+      }
+
+      return `
+        <div class="row-between">
+          <div class="row">
+            <button class="btn btn-outline btn-sm" data-nav="courses">◀ Dersler</button>
+            <div>
+              <div class="small muted">${course.code ? esc(course.code) + " • " : ""}${formatCredit(course.credit)} Kredi</div>
+              <div style="font-size:20px; font-weight:800;">${esc(course.name)}</div>
+            </div>
+          </div>
+          <div class="wrap">
+            <button class="btn btn-outline btn-sm" data-open-grade="${esc(course.id)}">🎓 Notlar &amp; GANO</button>
+            <button class="btn btn-outline btn-sm" data-action="open-ai-readiness">✨ AI Altyapısı</button>
+            <button class="btn btn-outline btn-sm" data-action="open-category-manager">🏷️ Kategoriler</button>
+            <button class="btn btn-primary btn-sm" data-action="open-upload-material">+ Materyal Ekle</button>
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="card-flat" style="text-align:center;"><div class="bold" style="font-size:18px; color:var(--primary);">${formatCredit(course.credit)}</div><div class="small muted">Kredi</div></div>
+          <div class="card-flat" style="text-align:center;"><div class="bold" style="font-size:18px; color:var(--primary);">${mats.length}</div><div class="small muted">Materyal</div></div>
+          <div class="card-flat" style="text-align:center;"><div class="bold" style="font-size:18px; color:var(--primary);">${pastExamCount}</div><div class="small muted">Çıkmış Sınav</div></div>
+          <div class="card-flat" style="text-align:center;"><div class="bold" style="font-size:18px; color:var(--amber);">${favCount}</div><div class="small muted">Favori</div></div>
+        </div>
+
+        ${courseUpcomingExams.length > 0 ? `
+          <div class="card row-between" style="background:var(--primary-soft); border-color:transparent;">
+            <div>
+              <div class="bold" style="color:var(--primary);">Yaklaşan ${esc(courseUpcomingExams[0].typeInfo.label)} • ${esc(courseUpcomingExams[0].cd.badge)}</div>
+              <div class="small" style="color:var(--primary);">${formatMediumDateSafe(courseUpcomingExams[0].date)} • ${esc(courseUpcomingExams[0].time)}</div>
+            </div>
+            <button class="btn btn-primary btn-sm" data-ws-focus="PAST_EXAMS">Çıkmış Sorulara Git</button>
+          </div>
+        ` : ""}
+
+        ${recentMats.length > 0 ? `
+          <div class="col" style="gap:6px;">
+            <div class="small bold muted">Son Eklenen &amp; Açılanlar</div>
+            <div class="row" style="overflow-x:auto; padding-bottom:4px;">
+              ${recentMats.map((m) => `
+                <div class="card-flat" style="min-width:170px; max-width:190px; padding:10px; cursor:pointer; flex-shrink:0;" data-open-material="${esc(m.id)}">
+                  <div class="row-between">
+                    <span class="badge" style="background:${m.fileType === "PDF" ? "var(--crimson-soft)" : "var(--secondary-soft)"}; color:${m.fileType === "PDF" ? "var(--crimson)" : "var(--secondary)"};">${m.fileType}</span>
+                    ${m.isFavorite ? "<span>⭐</span>" : ""}
+                  </div>
+                  <div class="bold small ellipsis" style="margin-top:6px;">${esc(m.title)}</div>
+                  <div class="small muted ellipsis">${esc(catById[m.categoryId]?.name || "")}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="row-between">
+          <div class="row">
+            <button class="chip ${ui.workspaceMode === "panel" ? "selected" : ""}" data-ws-mode="panel">Çalışma Paneli</button>
+            <button class="chip ${ui.workspaceMode === "archive" ? "selected" : ""}" data-ws-mode="archive">Tüm Arşiv</button>
+          </div>
+          <button class="btn btn-outline btn-sm" data-action="toggle-ws-cardview">${ui.workspaceCardView ? "☰ Liste Görünümü" : "⊞ Kart Görünümü"}</button>
+        </div>
+
+        <input class="input" type="search" placeholder="Dosya adı veya açıklamada ara..." value="${esc(ui.workspaceSearch)}" data-bind="workspaceSearch" />
+
+        <div class="wrap">
+          <button class="chip ${!ui.workspaceCatId && !ui.workspaceSectionFocus ? "selected" : ""}" data-ws-cat="">Tümü (${mats.length})</button>
+          ${categories.map((c) => {
+            const cnt = mats.filter((m) => m.categoryId === c.id).length;
+            return `<button class="chip ${ui.workspaceCatId === c.id ? "selected" : ""}" data-ws-cat="${esc(c.id)}">${esc(c.name)} (${cnt})</button>`;
+          }).join("")}
+        </div>
+
+        <div class="wrap">
+          <button class="chip ${!ui.workspaceFileType ? "selected" : ""}" data-ws-type="">Tüm Türler</button>
+          <button class="chip ${ui.workspaceFileType === "PDF" ? "selected" : ""}" data-ws-type="PDF">PDF</button>
+          <button class="chip ${ui.workspaceFileType === "IMAGE" ? "selected" : ""}" data-ws-type="IMAGE">Görseller</button>
+          ${[
+            ["NEWEST", "En Yeni"], ["OLDEST", "En Eski"], ["RECENTLY_OPENED", "Son Açılanlar"], ["NAME_ASC", "A-Z"]
+          ].map(([k, l]) => `<button class="chip ${ui.workspaceSort === k ? "selected" : ""}" data-ws-sort="${k}">${l}</button>`).join("")}
+        </div>
+
+        ${contentHtml}
+      `;
+    }
+
+    function formatMediumDateSafe(iso) {
+      const d = parseISO(iso);
+      return `${d.getDate()} ${TR_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function renderSettings(exams) {
+      const prefs = state.preferences;
+      const cfgConfigured = Boolean(getActiveFirebaseConfig());
+      const notifSupported = typeof Notification !== "undefined";
+      const notifPerm = notifSupported ? Notification.permission : "unsupported";
+
+      return `
+        <div class="card col" style="gap:12px;">
+          <div class="row-between">
+            <div>
+              <div class="bold" style="font-size:16px;">🔵 Google Hesabı &amp; Bulut Senkronizasyonu</div>
+              <div class="small muted">Verileriniz cihazlar arasında kaybolmadan otomatik saklanır.</div>
+            </div>
+            <span class="badge" style="background:var(--primary-soft); color:var(--primary);">${esc(ui.syncStatus)}</span>
+          </div>
+
+          ${ui.cloudUser ? `
+            <div class="card-flat row-between" style="background:var(--surface-alt);">
+              <div class="row">
+                ${ui.cloudUser.photoURL ? `<img class="google-avatar" style="width:36px;height:36px;" src="${esc(ui.cloudUser.photoURL)}" alt="" />` : ""}
+                <div>
+                  <div class="bold">${esc(ui.cloudUser.name)}</div>
+                  <div class="small muted">${esc(ui.cloudUser.email)}</div>
+                </div>
+              </div>
+              <div class="row">
+                <button class="btn btn-tonal btn-sm" data-action="force-cloud-sync">Şimdi Senkronize Et</button>
+                <button class="btn btn-danger btn-sm" data-action="google-logout">Çıkış</button>
+              </div>
+            </div>
+          ` : `
+            <div class="row-between" style="background:var(--surface-alt); padding:12px; border-radius:12px;">
+              <div class="small muted">${cfgConfigured ? "Google hesabınızla giriş yaparak verilerinizi buluta kaydedin." : "Google girişini aktifleştirmek için ücretsiz Firebase proje bilginizi ekleyin."}</div>
+              <div class="row">
+                ${cfgConfigured ? `<button class="btn btn-primary btn-sm" data-action="google-login">Google ile Giriş Yap</button>` : ""}
+                <button class="btn btn-outline btn-sm" data-action="open-firebase-config">${cfgConfigured ? "Firebase Ayarı" : "Google Giriş Kurulumu"}</button>
+              </div>
+            </div>
+          `}
+        </div>
+
+        <div class="card col" style="gap:12px;">
+          <div class="bold" style="font-size:16px;">🎨 Görünüm ve Tema</div>
+          <div class="wrap">
+            ${[
+              ["SYSTEM", "Sistem Varsayılanı"], ["LIGHT", "Açık Tema"], ["DARK", "Koyu Tema"]
+            ].map(([k, l]) => `<button class="chip ${prefs.themeMode === k ? "selected" : ""}" data-theme-set="${k}">${l}</button>`).join("")}
+          </div>
+        </div>
+
+        <div class="card col" style="gap:12px;">
+          <div class="row-between">
+            <div>
+              <div class="bold" style="font-size:16px;">🔔 Sınav Hatırlatıcıları</div>
+              <div class="small muted">Tarayıcı bildirimleri (${notifSupported ? (notifPerm === "granted" ? "İzin Verildi" : "İzin Bekleniyor") : "Desteklenmiyor"})</div>
+            </div>
+            <label class="row small bold" style="cursor:pointer;">
+              <input type="checkbox" ${prefs.notificationsEnabled ? "checked" : ""} data-toggle-notif="1" /> Aktif
+            </label>
+          </div>
+          <div class="wrap">
+            ${[14, 7, 5, 3, 2, 1, 0].map((d) => `
+              <button class="chip ${(prefs.reminderDaysBefore || []).includes(d) ? "selected" : ""}" data-toggle-remday="${d}">
+                ${d === 0 ? "Sınav Günü" : `${d} gün önce`}
+              </button>
+            `).join("")}
+          </div>
+          <div class="row">
+            ${notifSupported && notifPerm !== "granted" ? `<button class="btn btn-primary btn-sm" data-action="req-browser-notif">Bildirim İzni Ver</button>` : ""}
+            <button class="btn btn-outline btn-sm" data-action="test-browser-notif">Test Bildirimi Gönder</button>
+          </div>
+        </div>
+
+        <div class="card col" style="gap:12px;">
+          <div class="bold" style="font-size:16px;">💾 Tam Yedekleme ve Geri Yükleme</div>
+          <div class="small muted">Tüm dönem, ders, sınav, kategori ve yüklediğiniz PDF/görsel dosyalarını tek bir <strong>.zip</strong> arşivi olarak indirebilir veya geri yükleyebilirsiniz.</div>
+          <div class="row">
+            <button class="btn btn-primary" data-action="export-backup">⬇️ Tam Yedek İndir (.zip)</button>
+            <label class="btn btn-outline" style="cursor:pointer;">
+              ⬆️ Yedekten Geri Yükle (.zip / .json)
+              <input type="file" accept=".zip,.json,application/zip,application/json" style="display:none;" data-action="import-backup-input" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card-flat small muted col">
+          <div><strong>AkademiTakvim Web</strong> • Kayıtlı veri: ${state.periods.length} dönem, ${state.courses.length} ders, ${exams.length} sınav, ${state.materials.length} materyal.</div>
+          <div>Tüm veriler tarayıcınızın kalıcı deposunda (localStorage + IndexedDB) saklanır; Google hesabı bağlandığında bulutla otomatik eşitlenir.</div>
+        </div>
+      `;
+    }
+
+    // --- Modallar ---
+    function showModal(html) {
+      const root = document.getElementById("modal-root");
+      root.innerHTML = `<div class="modal-backdrop" data-close-backdrop="1"><div class="modal-panel">${html}</div></div>`;
+      root.querySelectorAll("form").forEach((form) => {
+        let busy = false;
+        const runSubmit = async () => {
+          if (busy) return;
+          if (typeof form.reportValidity === "function" && !form.reportValidity()) return;
+          busy = true;
+          try {
+            await handleFormSubmit(form);
+          } finally {
+            busy = false;
+          }
+        };
+        form.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          await runSubmit();
+        });
+        form.querySelectorAll('button[type="submit"], button:not([type])').forEach((btn) => {
+          btn.addEventListener("click", async (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            await runSubmit();
+          });
+        });
+      });
+    }
+    function closeModal() {
+      document.getElementById("modal-root").innerHTML = "";
+    }
+
+    function openConfirmModal({ title, message, confirmLabel = "Sil", onConfirm }) {
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">${esc(title)}</div>
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="small muted">${esc(message)}</div>
+        <div class="row" style="justify-content:flex-end;">
+          <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+          <button type="button" class="btn btn-danger" id="modal-confirm-btn">${esc(confirmLabel)}</button>
+        </div>
+      `);
+      document.getElementById("modal-confirm-btn").onclick = async () => {
+        closeModal();
+        await onConfirm();
+      };
+    }
+
+    function openPromptModal({ title, label, initialValue = "", inputType = "text", onSubmit }) {
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">${esc(title)}</div>
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="generic-prompt-form" class="col" style="gap:12px;">
+          <div class="field">
+            <label>${esc(label)}</label>
+            <input class="input" type="${esc(inputType)}" name="promptValue" required value="${esc(initialValue)}" />
+          </div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">Tamam</button>
+          </div>
+        </form>
+      `);
+      const inp = document.querySelector('#generic-prompt-form input[name="promptValue"]');
+      if (inp) { inp.focus(); inp.select?.(); }
+      window._pendingPromptHandler = onSubmit;
+    }
+
+    function openPeriodModal(editingId = null) {
+      const p = editingId ? state.periods.find((x) => x.id === editingId) : null;
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">${p ? "Sınav Dönemini Düzenle" : "Yeni Sınav Dönemi"}</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="period-form" class="col" style="gap:12px;">
+          <input type="hidden" name="id" value="${esc(p?.id || "")}" />
+          <div class="field"><label>Dönem Adı *</label><input class="input" name="name" required placeholder="Örn: 2026 Güz Vize" value="${esc(p?.name || "")}" /></div>
+          <div class="grid-2">
+            <div class="field"><label>Başlangıç Tarihi *</label><input class="input" type="date" name="startDate" required value="${esc(p?.startDate || addDaysISO(todayISO(), 7))}" /></div>
+            <div class="field"><label>Bitiş Tarihi *</label><input class="input" type="date" name="endDate" required value="${esc(p?.endDate || addDaysISO(todayISO(), 21))}" /></div>
+          </div>
+          <div class="field"><label>Açıklama</label><textarea class="textarea" name="description" rows="2">${esc(p?.description || "")}</textarea></div>
+          <label class="row small bold"><input type="checkbox" name="isActive" ${p ? (p.isActive ? "checked" : "") : "checked"} /> Aktif dönem olarak ayarla</label>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">${p ? "Kaydet" : "Oluştur"}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openCourseModal(editingId = null) {
+      const c = editingId ? state.courses.find((x) => x.id === editingId) : null;
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">${c ? "Dersi Düzenle" : "Yeni Ders Ekle"}</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="course-form" class="col" style="gap:12px;">
+          <input type="hidden" name="id" value="${esc(c?.id || "")}" />
+          <div class="field"><label>Ders Adı *</label><input class="input" name="name" required placeholder="Örn: Akışkanlar Mekaniği" value="${esc(c?.name || "")}" /></div>
+          <div class="grid-2">
+            <div class="field"><label>Ders Kodu</label><input class="input" name="code" placeholder="Örn: MAK301" value="${esc(c?.code || "")}" /></div>
+            <div class="field"><label>Kredi / AKTS *</label><input class="input" type="number" step="0.5" min="0.5" name="credit" required value="${esc(c?.credit ?? 4)}" /></div>
+          </div>
+          <div class="field"><label>Açıklama</label><textarea class="textarea" name="description" rows="2">${esc(c?.description || "")}</textarea></div>
+          <div class="field">
+            <label>Renk Etiketi</label>
+            <select class="select" name="colorIndex">
+              ${COURSE_COLORS.map((col, idx) => `<option value="${idx}" ${(c?.colorIndex || 0) === idx ? "selected" : ""}>Renk ${idx + 1} (${col})</option>`).join("")}
+            </select>
+          </div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">${c ? "Kaydet" : "Ekle"}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openExamModal(editingId = null, defaultDate = null) {
+      const ex = editingId ? state.exams.find((x) => x.id === editingId) : null;
+      if (state.periods.length === 0 || state.courses.length === 0) {
+        showModal(`
+          <div class="bold" style="font-size:18px;">Önce Dönem ve Ders Gerekli</div>
+          <div class="small muted">Sınav ekleyebilmek için en az 1 sınav dönemi ve 1 ders kayıtlı olmalıdır.</div>
+          <div class="wrap">
+            ${state.periods.length === 0 ? `<button class="btn btn-primary" data-action="open-period-modal">+ Sınav Dönemi Oluştur</button>` : ""}
+            ${state.courses.length === 0 ? `<button class="btn btn-primary" data-action="open-course-modal">+ Ders Ekle</button>` : ""}
+            <button class="btn btn-outline" data-close-modal="1">Kapat</button>
+          </div>
+        `);
+        return;
+      }
+      const activeP = state.periods.find((p) => p.isActive) || state.periods[0];
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">${ex ? "Sınavı Düzenle" : "Yeni Sınav Ekle"}</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="exam-form" class="col" style="gap:12px;">
+          <input type="hidden" name="id" value="${esc(ex?.id || "")}" />
+          <div class="field">
+            <label>Sınav Dönemi *</label>
+            <select class="select" name="periodId">
+              ${state.periods.map((p) => `<option value="${esc(p.id)}" ${(ex?.periodId || activeP.id) === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Ders * (Kredi otomatik alınır)</label>
+            <select class="select" name="courseId">
+              ${state.courses.map((c) => `<option value="${esc(c.id)}" ${(ex?.courseId || state.courses[0].id) === c.id ? "selected" : ""}>${esc(c.name)} (${formatCredit(c.credit)} Kredi)</option>`).join("")}
+            </select>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label>Sınav Türü</label>
+              <select class="select" name="examType">
+                ${Object.entries(EXAM_TYPES).map(([k, v]) => `<option value="${k}" ${(ex?.examType || "VIZE") === k ? "selected" : ""}>${esc(v.label)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field"><label>Sınav Yeri</label><input class="input" name="location" placeholder="Örn: D-204" value="${esc(ex?.location || "")}" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Tarih *</label><input class="input" type="date" name="date" required value="${esc(ex?.date || defaultDate || addDaysISO(todayISO(), 7))}" /></div>
+            <div class="field"><label>Saat *</label><input class="input" type="time" name="time" required value="${esc(ex?.time || "09:30")}" /></div>
+          </div>
+          <div class="field"><label>Kişisel Not</label><textarea class="textarea" name="note" rows="2">${esc(ex?.note || "")}</textarea></div>
+          <label class="row small bold"><input type="checkbox" name="reminderEnabled" ${ex?.reminderEnabled !== false ? "checked" : ""} /> Hatırlatma bildirimi aktif</label>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">${ex ? "Kaydet" : "Sınavı Ekle"}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openExamDetailModal(examId) {
+      const ex = enrichedExams().find((x) => x.id === examId);
+      if (!ex) return;
+      showModal(`
+        <div class="row-between">
+          <span class="badge" style="background:${ex.typeInfo.color}22; color:${ex.typeInfo.color};">${esc(ex.typeInfo.label)}</span>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div>
+          <div style="font-size:21px; font-weight:800;">${esc(ex.course.name)}</div>
+          <div class="bold" style="color:var(--primary-accent); margin-top:4px;">${esc(ex.cd.detail)}</div>
+        </div>
+        <div class="card-flat col" style="background:var(--surface-alt);">
+          <div class="small">📅 <strong>Tarih:</strong> ${formatFullDate(ex.date)}</div>
+          <div class="small">⏰ <strong>Saat:</strong> ${esc(ex.time)}</div>
+          <div class="small">🎓 <strong>Dönem &amp; Kredi:</strong> ${esc(ex.period.name)} • ${formatCredit(ex.course.credit)} Kredi</div>
+          ${ex.location ? `<div class="small">📍 <strong>Yer:</strong> ${esc(ex.location)}</div>` : ""}
+          ${ex.note ? `<div class="small">📝 <strong>Not:</strong> ${esc(ex.note)}</div>` : ""}
+        </div>
+        <div class="wrap">
+          <button class="btn btn-tonal" data-open-workspace="${esc(ex.course.id)}" data-close-after="1">📚 Ders Çalışma Alanı</button>
+          <button class="btn btn-outline" data-edit-exam="${esc(ex.id)}">✏️ Düzenle / Tarih Taşı</button>
+          <button class="btn btn-danger" data-delete-exam="${esc(ex.id)}">🗑️ Sil</button>
+        </div>
+      `);
+    }
+
+    let pendingUploadFile = null;
+    function openUploadMaterialModal() {
+      const courseId = ui.workspaceCourseId || state.courses[0]?.id;
+      if (!courseId) {
+        showToast("Önce bir ders ekleyin.");
+        return;
+      }
+      pendingUploadFile = null;
+      const cats = ensureCourseCategories(courseId).sort((a, b) => a.sortOrder - b.sortOrder);
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Ders Materyali Yükle</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="upload-material-form" class="col" style="gap:12px;">
+          <div class="field">
+            <label>Dosya Seç (PDF, JPG, JPEG, PNG, WEBP) *</label>
+            <input class="input" type="file" id="mat-file-input" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required />
+            <div id="mat-file-info" class="small muted">Telefon veya bilgisayardan dosya seçin.</div>
+          </div>
+          <div class="field"><label>Dosya Adı *</label><input class="input" name="title" id="mat-title-input" required placeholder="Örn: 2025 Vize Çıkmış Soruları" /></div>
+          <div class="field">
+            <label>Ders</label>
+            <select class="select" name="courseId" id="mat-course-select">
+              ${state.courses.map((c) => `<option value="${esc(c.id)}" ${c.id === courseId ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field">
+            <label>Kategori</label>
+            <select class="select" name="categoryId" id="mat-cat-select">
+              ${cats.map((cat) => `<option value="${esc(cat.id)}">${esc(cat.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field"><label>Açıklama (İsteğe Bağlı)</label><textarea class="textarea" name="description" rows="2"></textarea></div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">Arşive Kaydet</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openEditMaterialModal(matId) {
+      const mat = state.materials.find((m) => m.id === matId);
+      if (!mat) return;
+      const cats = ensureCourseCategories(mat.courseId).sort((a, b) => a.sortOrder - b.sortOrder);
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Materyali Düzenle</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="edit-material-form" class="col" style="gap:12px;">
+          <input type="hidden" name="id" value="${esc(mat.id)}" />
+          <div class="field"><label>Dosya Adı *</label><input class="input" name="title" required value="${esc(mat.title)}" /></div>
+          <div class="field">
+            <label>Kategori</label>
+            <select class="select" name="categoryId">
+              ${cats.map((cat) => `<option value="${esc(cat.id)}" ${cat.id === mat.categoryId ? "selected" : ""}>${esc(cat.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field"><label>Açıklama</label><textarea class="textarea" name="description" rows="2">${esc(mat.description || "")}</textarea></div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openMoveMaterialModal(matId) {
+      const mat = state.materials.find((m) => m.id === matId);
+      if (!mat) return;
+      const others = state.courses.filter((c) => c.id !== mat.courseId);
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Başka Derse Taşı</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        ${others.length === 0 ? `<div class="small muted">Taşıyabileceğiniz başka ders yok.</div>` : `
+          <form id="move-material-form" class="col" style="gap:12px;">
+            <input type="hidden" name="id" value="${esc(mat.id)}" />
+            <div class="small muted">"${esc(mat.title)}" dosyasını hangi derse taşımak istersiniz?</div>
+            <select class="select" name="targetCourseId">
+              ${others.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}
+            </select>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+              <button type="submit" class="btn btn-primary">Taşı</button>
+            </div>
+          </form>
+        `}
+      `);
+    }
+
+    function openCategoryManagerModal() {
+      const courseId = ui.workspaceCourseId;
+      const cats = ensureCourseCategories(courseId).sort((a, b) => a.sortOrder - b.sortOrder);
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Kategorileri Yönet</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <form id="add-cat-form" class="row">
+          <input class="input" name="name" placeholder="Yeni kategori adı..." required style="flex:1;" />
+          <button type="submit" class="btn btn-primary">Ekle</button>
+        </form>
+        <div class="col" style="gap:8px;">
+          ${cats.map((c) => {
+            const cnt = state.materials.filter((m) => m.categoryId === c.id).length;
+            return `
+              <div class="row-between card-flat" style="padding:8px 12px; background:var(--surface-alt);">
+                <div>
+                  <div class="bold small">${esc(c.name)}</div>
+                  <div class="small muted">${cnt} materyal • ${c.isDefault ? "Varsayılan" : "Özel"}</div>
+                </div>
+                <div class="row">
+                  <button class="btn btn-outline btn-sm" data-rename-cat="${esc(c.id)}">Ad Değiştir</button>
+                  ${cats.length > 1 ? `<button class="btn btn-danger btn-sm" data-delete-cat="${esc(c.id)}">Sil</button>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `);
+    }
+
+    function openAiReadinessModal() {
+      const course = state.courses.find((c) => c.id === ui.workspaceCourseId);
+      if (!course) return;
+      const cats = ensureCourseCategories(course.id);
+      const mats = state.materials.filter((m) => m.courseId === course.id);
+      const pastCatIds = new Set(cats.filter((c) => ["PAST_MIDTERM", "PAST_FINAL", "PAST_RESIT"].includes(c.kind)).map((c) => c.id));
+      const pastCnt = mats.filter((m) => pastCatIds.has(m.categoryId)).length;
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">✨ Akıllı Çalışma Asistanı Altyapısı</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="small muted">Bu modül; gelecekte harici veya yerel yapay zekâ entegrasyonunun bağlanabilmesi için yapılandırılmıştır:</div>
+        <div class="card-flat col" style="background:var(--surface-alt);">
+          <div class="small">• PDF metin çıkarımı (<code>PdfTextExtractor</code>)</div>
+          <div class="small">• Çıkmış soru tarzı &amp; sık sorulan konu analizi (<code>ExamQuestionAnalyzer</code>)</div>
+          <div class="small">• Benzer pratik soru üretimi (<code>PracticeQuestionGenerator</code>)</div>
+          <div class="small">• Ders notlarından konu özeti çıkarma (<code>NoteSummarizer</code>)</div>
+        </div>
+        <div class="small"><strong>${esc(course.name)} İndeksi:</strong> ${mats.length} materyal (${pastCnt} çıkmış sınav, ${mats.filter((m) => m.fileType === "PDF").length} PDF, ${mats.filter((m) => m.fileType === "IMAGE").length} görsel).</div>
+        <button class="btn btn-primary" data-close-modal="1">Tamam</button>
+      `);
+    }
+
+    function openFirebaseConfigModal() {
+      const existing = getActiveFirebaseConfig() || {};
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">🔵 Google Hesabı (Firebase) Kurulumu</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="small muted">
+          GitHub Pages üzerinde Google ile giriş ve bulut senkronizasyonu için Firebase Console'dan aldığınız <code>firebaseConfig</code> JSON bilgisini aşağıya yapıştırın (veya kalıcı olması için doğrudan <code>index.html</code> içindeki <code>DEFAULT_FIREBASE_CONFIG</code> alanına yazın).
+        </div>
+        <form id="firebase-cfg-form" class="col" style="gap:10px;">
+          <textarea class="textarea" name="configJson" rows="7" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'>${existing.apiKey ? esc(JSON.stringify(existing, null, 2)) : ""}</textarea>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">Kaydet ve Bağlan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openSwitchPeriodModal() {
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Aktif Sınav Dönemini Seç</div>
+          <button class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="col" style="gap:8px;">
+          ${state.periods.map((p) => `
+            <button class="card-flat row-between" style="background:${p.isActive ? "var(--primary-soft)" : "var(--surface-alt)"};" data-activate-period="${esc(p.id)}" data-close-after="1">
+              <div style="text-align:left;">
+                <div class="bold">${esc(p.name)}</div>
+                <div class="small muted">${formatDateRange(p.startDate, p.endDate)}</div>
+              </div>
+              ${p.isActive ? "<span>✓</span>" : ""}
+            </button>
+          `).join("")}
+        </div>
+      `);
+    }
+
+    function openGradeModal(courseId) {
+      const course = state.courses.find((c) => c.id === courseId);
+      if (!course) return;
+      const base = ensureCourseGradeRecord(courseId);
+      const draft = JSON.parse(JSON.stringify(base));
+      const gs = getGradeSettings();
+
+      function renderGradeModalBody() {
+        const sum = computeCourseGradeSummary(courseId, draft);
+        const gColors = letterBadgeColors(sum.letter, sum.passing);
+
+        showModal(`
+          <div class="row-between">
+            <div>
+              <div class="small muted">${course.code ? esc(course.code) + " • " : ""}${formatCredit(course.credit)} Kredi</div>
+              <div class="bold" style="font-size:18px;">${esc(course.name)} — Not &amp; Hesaplama</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+          </div>
+
+          <div id="grade-live-summary" class="card-flat col" style="background:var(--surface-alt); gap:8px;"></div>
+
+          <div class="row-between">
+            <span class="small bold muted">Hazır Ağırlık Şablonları:</span>
+            <div class="wrap">
+              <button type="button" class="chip" id="gp-40-60">%40 Vize / %60 Final</button>
+              <button type="button" class="chip" id="gp-30-70">%30 Vize / %70 Final</button>
+              <button type="button" class="chip" id="gp-30-20-50">%30 Vize / %20 Ödev / %50 Final</button>
+            </div>
+          </div>
+
+          <div class="col" style="gap:8px;" id="grade-comp-list">
+            ${draft.components.map((comp, idx) => `
+              <div class="row" style="gap:8px; align-items:flex-end;">
+                <div class="field" style="flex:1.4;">
+                  <label>Bileşen Adı</label>
+                  <input class="input" data-g-name="${idx}" value="${esc(comp.name)}" placeholder="Örn: Vize" />
+                </div>
+                <div class="field" style="flex:0.8;">
+                  <label>Ağırlık %</label>
+                  <input class="input" type="number" min="0" max="100" step="1" data-g-weight="${idx}" value="${esc(comp.weight)}" />
+                </div>
+                <div class="field" style="flex:0.9;">
+                  <label>Not (0-100)</label>
+                  <input class="input" type="number" min="0" max="100" step="0.5" data-g-score="${idx}" value="${comp.score !== null && comp.score !== undefined ? esc(comp.score) : ""}" placeholder="Boş" />
+                </div>
+                ${draft.components.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-g-del="${idx}" style="margin-bottom:2px;">✕</button>` : ""}
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="row-between">
+            <button type="button" class="btn btn-outline btn-sm" id="grade-add-comp">+ Bileşen Ekle (Quiz / Ödev / Lab)</button>
+            <div class="small muted">Toplam Ağırlık: <strong id="grade-total-w">%${sum.totalWeight}</strong></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label>Bütünleme Notu (İsteğe Bağlı)</label>
+              <input class="input" type="number" min="0" max="100" step="0.5" id="grade-resit-input" value="${draft.resitScore !== null && draft.resitScore !== undefined ? esc(draft.resitScore) : ""}" placeholder="Girilirse Final yerine geçer" />
+            </div>
+            <div class="field">
+              <label>Final Geçme Barajı (0 = Yok)</label>
+              <input class="input" type="number" min="0" max="100" step="1" id="grade-baraj-input" value="${esc(draft.finalMinPass ?? 50)}" />
+            </div>
+          </div>
+
+          <div class="row-between" style="background:var(--surface-alt); padding:10px 12px; border-radius:12px;">
+            <div class="col" style="gap:2px;">
+              <div class="small bold">Değerlendirme Modu</div>
+              <div class="small muted">Çan eğrisi varsa Manuel Harf seçebilirsiniz</div>
+            </div>
+            <div class="row">
+              <select class="select" id="grade-mode-select" style="width:auto;">
+                <option value="AUTO" ${draft.mode === "AUTO" ? "selected" : ""}>Otomatik (100'lük)</option>
+                <option value="MANUAL" ${draft.mode === "MANUAL" ? "selected" : ""}>Manuel Harf (Çan)</option>
+              </select>
+              <select class="select" id="grade-manual-letter" style="width:auto; display:${draft.mode === "MANUAL" ? "block" : "none"};">
+                ${gs.scale.map((x) => `<option value="${esc(x.letter)}" ${draft.manualLetter === x.letter ? "selected" : ""}>${esc(x.letter)} (${x.gpa.toFixed(1)})</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div id="grade-target-box"></div>
+
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="button" class="btn btn-primary" id="grade-save-btn">Kaydet</button>
+          </div>
+        `);
+
+        function refreshLiveBox() {
+          const s = computeCourseGradeSummary(courseId, draft);
+          const gc = letterBadgeColors(s.letter, s.passing);
+          const sumEl = document.getElementById("grade-live-summary");
+          const wEl = document.getElementById("grade-total-w");
+          const tgtEl = document.getElementById("grade-target-box");
+
+          if (wEl) {
+            wEl.textContent = `%${s.totalWeight}`;
+            wEl.style.color = s.isWeightValid ? "var(--emerald)" : "var(--crimson)";
+          }
+          if (sumEl) {
+            sumEl.innerHTML = `
+              <div class="row-between">
+                <div>
+                  <div class="small muted">${s.isComplete ? "Hesaplanan Ders Ortalaması" : "Şu Ana Kadar Kazanılan Puan"}</div>
+                  <div style="font-size:22px; font-weight:900;">${s.earnedPoints.toFixed(2)} <span class="small muted">/ ${s.isComplete ? "100" : s.enteredWeight + " puanlık kısım"}</span></div>
+                </div>
+                <span class="badge" style="background:${gc.bg}; color:${gc.fg}; font-size:14px; padding:6px 12px;">
+                  ${s.letter ? `${esc(s.letter)} • ${s.gpa.toFixed(2)}` : esc(s.status)}
+                </span>
+              </div>
+              ${!s.isWeightValid ? `<div class="small" style="color:var(--crimson);">⚠️ Ağırlıkların toplamı %100 olmalıdır (şu an %${s.totalWeight}).</div>` : ""}
+              ${s.failedFinalBaraj ? `<div class="small" style="color:var(--crimson);">⚠️ Final/Bütünleme barajının (${draft.finalMinPass}) altında kalındığı için harf notu FF hesaplandı.</div>` : ""}
+            `;
+          }
+          if (tgtEl) {
+            if (s.targetFinals.length > 0 && !s.isComplete) {
+              tgtEl.innerHTML = `
+                <div class="card-flat col" style="background:var(--primary-soft); border-color:transparent; gap:6px;">
+                  <div class="small bold" style="color:var(--primary);">🎯 Finalden Kaç Almalıyım?</div>
+                  <div class="wrap">
+                    ${s.targetFinals.map((t) => `
+                      <span class="badge" style="background:var(--surface); color:var(--text);">
+                        ${esc(t.letter)} (≥${t.minScore}): <strong>${t.impossible ? "100+" : (t.guaranteed ? "Garanti" : t.neededScore)}</strong>
+                      </span>
+                    `).join("")}
+                  </div>
+                </div>
+              `;
+            } else {
+              tgtEl.innerHTML = "";
+            }
+          }
+        }
+
+        refreshLiveBox();
+
+        document.querySelectorAll("[data-g-name]").forEach((inp) => {
+          inp.oninput = () => { draft.components[Number(inp.dataset.gName)].name = inp.value; };
+        });
+        document.querySelectorAll("[data-g-weight]").forEach((inp) => {
+          inp.oninput = () => { draft.components[Number(inp.dataset.gWeight)].weight = Number(inp.value) || 0; refreshLiveBox(); };
+        });
+        document.querySelectorAll("[data-g-score]").forEach((inp) => {
+          inp.oninput = () => {
+            const v = inp.value.trim();
+            draft.components[Number(inp.dataset.gScore)].score = v === "" ? null : Number(v.replace(",", "."));
+            refreshLiveBox();
+          };
+        });
+        document.querySelectorAll("[data-g-del]").forEach((btn) => {
+          btn.onclick = () => { draft.components.splice(Number(btn.dataset.gDel), 1); renderGradeModalBody(); };
+        });
+        document.getElementById("grade-add-comp").onclick = () => {
+          draft.components.push({ id: uid(), name: "Quiz / Ödev", weight: 10, score: null, isFinal: false });
+          renderGradeModalBody();
+        };
+        document.getElementById("gp-40-60").onclick = () => {
+          draft.components = [
+            { id: uid(), name: "Vize", weight: 40, score: draft.components[0]?.score ?? null, isFinal: false },
+            { id: uid(), name: "Final", weight: 60, score: draft.components.find((x) => x.isFinal)?.score ?? null, isFinal: true }
+          ];
+          renderGradeModalBody();
+        };
+        document.getElementById("gp-30-70").onclick = () => {
+          draft.components = [
+            { id: uid(), name: "Vize", weight: 30, score: draft.components[0]?.score ?? null, isFinal: false },
+            { id: uid(), name: "Final", weight: 70, score: draft.components.find((x) => x.isFinal)?.score ?? null, isFinal: true }
+          ];
+          renderGradeModalBody();
+        };
+        document.getElementById("gp-30-20-50").onclick = () => {
+          draft.components = [
+            { id: uid(), name: "Vize", weight: 30, score: draft.components[0]?.score ?? null, isFinal: false },
+            { id: uid(), name: "Ödev / Quiz", weight: 20, score: null, isFinal: false },
+            { id: uid(), name: "Final", weight: 50, score: draft.components.find((x) => x.isFinal)?.score ?? null, isFinal: true }
+          ];
+          renderGradeModalBody();
+        };
+        document.getElementById("grade-resit-input").oninput = (e) => {
+          const v = e.target.value.trim();
+          draft.resitScore = v === "" ? null : Number(v.replace(",", "."));
+          refreshLiveBox();
+        };
+        document.getElementById("grade-baraj-input").oninput = (e) => {
+          draft.finalMinPass = Number(e.target.value) || 0;
+          refreshLiveBox();
+        };
+        document.getElementById("grade-mode-select").onchange = (e) => {
+          draft.mode = e.target.value;
+          const ml = document.getElementById("grade-manual-letter");
+          if (ml) ml.style.display = draft.mode === "MANUAL" ? "block" : "none";
+          refreshLiveBox();
+        };
+        document.getElementById("grade-manual-letter").onchange = (e) => {
+          draft.manualLetter = e.target.value;
+          refreshLiveBox();
+        };
+        document.getElementById("grade-save-btn").onclick = () => {
+          state.courseGrades[courseId] = draft;
+          closeModal();
+          persistState();
+          showToast("Ders notları kaydedildi");
+        };
+      }
+
+      renderGradeModalBody();
+    }
+
+    function openPriorGpaModal() {
+      const gs = getGradeSettings();
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Önceki Dönemler (Kümülatif GANO)</div>
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="small muted">Önceki dönemlerden tamamladığınız toplam kredi ve GANO değerini girerseniz genel ortalamanız bunun üzerine hesaplanır.</div>
+        <form id="prior-gpa-form" class="col" style="gap:12px;">
+          <div class="grid-2">
+            <div class="field"><label>Önceki Toplam Kredi</label><input class="input" type="number" step="0.5" min="0" name="priorCredits" value="${esc(gs.priorCredits || 0)}" /></div>
+            <div class="field"><label>Önceki GANO (0.00 - 4.00)</label><input class="input" type="number" step="0.01" min="0" max="4" name="priorGpa" value="${esc(gs.priorGpa || 0)}" /></div>
+          </div>
+          <div class="row" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+            <button type="submit" class="btn btn-primary">Kaydet</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function openGradeScaleModal() {
+      const gs = getGradeSettings();
+      showModal(`
+        <div class="row-between">
+          <div class="bold" style="font-size:18px;">Üniversite Harf Notu Kataloğu</div>
+          <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+        </div>
+        <div class="small muted">Üniversitenizin harf notu alt sınırlarını (100'lük puan) ve varsayılan Final barajını özelleştirebilirsiniz.</div>
+        <form id="grade-scale-form" class="col" style="gap:10px;">
+          <div class="field">
+            <label>Varsayılan Final Barajı (0 = Baraj Yok)</label>
+            <input class="input" type="number" min="0" max="100" name="defaultFinalMinPass" value="${esc(gs.defaultFinalMinPass ?? 50)}" />
+          </div>
+          <div class="grid-3">
+            ${gs.scale.map((item) => `
+              <div class="field">
+                <label>${esc(item.letter)} (${item.gpa.toFixed(1)}) En Az</label>
+                <input class="input" type="number" min="0" max="100" name="min_${esc(item.letter)}" value="${esc(item.minScore)}" />
+              </div>
+            `).join("")}
+          </div>
+          <div class="row-between">
+            <button type="button" class="btn btn-outline btn-sm" id="reset-scale-btn">Varsayılana Sıfırla</button>
+            <div class="row">
+              <button type="button" class="btn btn-outline" data-close-modal="1">İptal</button>
+              <button type="submit" class="btn btn-primary">Kaydet</button>
+            </div>
+          </div>
+        </form>
+      `);
+      document.getElementById("reset-scale-btn").onclick = () => {
+        state.preferences.gradeSettings = defaultGradeSettings();
+        closeModal();
+        persistState();
+        showToast("Harf kataloğu varsayılana sıfırlandı");
+      };
+    }
+
+    function openQuickGradeCalcModal() {
+      let qVize = 65;
+      let qVizeW = 40;
+      let qFinal = "";
+      let qFinalW = 60;
+      let qBaraj = 50;
+
+      function renderQuick() {
+        const vw = Number(qVizeW) || 0;
+        const fw = Number(qFinalW) || 0;
+        const vVal = qVize === "" ? null : Number(qVize);
+        const fVal = qFinal === "" ? null : Number(qFinal);
+        const gs = getGradeSettings();
+
+        const earnedFromVize = vVal !== null ? (vVal * vw) / 100 : 0;
+        const avg = (vVal !== null && fVal !== null && vw + fw === 100) ? earnedFromVize + (fVal * fw) / 100 : null;
+        const barajFail = avg !== null && qBaraj > 0 && fVal < qBaraj;
+        const letterObj = avg !== null ? (barajFail ? { letter: "FF", gpa: 0, passing: false } : resolveLetterFromScore(avg, gs.scale)) : null;
+
+        const targets = (vVal !== null && fw > 0 && vw + fw === 100)
+          ? gs.scale.filter((x) => x.passing).map((x) => {
+              const raw = ((x.minScore - earnedFromVize) * 100) / fw;
+              const need = Math.max(qBaraj, Math.ceil(raw * 10) / 10);
+              return { letter: x.letter, minScore: x.minScore, need, impossible: need > 100 };
+            })
+          : [];
+
+        showModal(`
+          <div class="row-between">
+            <div class="bold" style="font-size:18px;">🧮 Hızlı Vize–Final Hesaplayıcı</div>
+            <button type="button" class="btn btn-outline btn-sm" data-close-modal="1">✕</button>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Vize Notu</label><input class="input" type="number" min="0" max="100" id="qc-vize" value="${esc(qVize)}" /></div>
+            <div class="field"><label>Vize Ağırlığı (%)</label><input class="input" type="number" min="0" max="100" id="qc-vw" value="${esc(qVizeW)}" /></div>
+            <div class="field"><label>Final Notu (Boş bırakılabilir)</label><input class="input" type="number" min="0" max="100" id="qc-final" value="${esc(qFinal)}" placeholder="Hedef için boş bırakın" /></div>
+            <div class="field"><label>Final Ağırlığı (%)</label><input class="input" type="number" min="0" max="100" id="qc-fw" value="${esc(qFinalW)}" /></div>
+          </div>
+          <div class="field"><label>Final Geçme Barajı</label><input class="input" type="number" min="0" max="100" id="qc-baraj" value="${esc(qBaraj)}" /></div>
+          <div id="qc-out" class="card-flat col" style="background:var(--surface-alt);"></div>
+          <button type="button" class="btn btn-primary" data-close-modal="1">Kapat</button>
+        `);
+
+        function updateOut() {
+          const vw2 = Number(document.getElementById("qc-vw").value) || 0;
+          const fw2 = Number(document.getElementById("qc-fw").value) || 0;
+          const vRaw = document.getElementById("qc-vize").value.trim();
+          const fRaw = document.getElementById("qc-final").value.trim();
+          const b2 = Number(document.getElementById("qc-baraj").value) || 0;
+          const v2 = vRaw === "" ? null : Number(vRaw);
+          const f2 = fRaw === "" ? null : Number(fRaw);
+          const out = document.getElementById("qc-out");
+          if (vw2 + fw2 !== 100) {
+            out.innerHTML = `<div class="small" style="color:var(--crimson);">Ağırlıklar toplamı %100 olmalıdır (şu an %${vw2 + fw2}).</div>`;
+            return;
+          }
+          const eV = v2 !== null ? (v2 * vw2) / 100 : 0;
+          if (v2 !== null && f2 !== null) {
+            const total = eV + (f2 * fw2) / 100;
+            const failB = b2 > 0 && f2 < b2;
+            const lo = failB ? { letter: "FF", gpa: 0, passing: false } : resolveLetterFromScore(total, gs.scale);
+            out.innerHTML = `
+              <div class="row-between">
+                <div><div class="small muted">Ortalama</div><div style="font-size:22px; font-weight:900;">${total.toFixed(2)} / 100</div></div>
+                <span class="badge" style="font-size:15px; padding:6px 12px; background:${lo.passing ? "var(--emerald-soft)" : "var(--crimson-soft)"}; color:${lo.passing ? "var(--emerald)" : "var(--crimson)"};">${esc(lo.letter)} (${lo.gpa.toFixed(2)})</span>
+              </div>
+              ${failB ? `<div class="small" style="color:var(--crimson);">Final notu barajın (${b2}) altında!</div>` : ""}
+            `;
+          } else if (v2 !== null && fw2 > 0) {
+            const list = gs.scale.filter((x) => x.passing).map((x) => {
+              const raw = ((x.minScore - eV) * 100) / fw2;
+              const need = Math.max(b2, Math.ceil(raw * 10) / 10);
+              return `<span class="badge" style="background:var(--surface);">${esc(x.letter)} (≥${x.minScore}): <strong>${need > 100 ? "100+" : need}</strong></span>`;
+            }).join("");
+            out.innerHTML = `<div class="small bold">Finalden Gereken Puanlar (Vize katkısı: ${eV.toFixed(1)}):</div><div class="wrap">${list}</div>`;
+          } else {
+            out.innerHTML = `<div class="small muted">Vize notu girerek Final hedeflerini görebilirsiniz.</div>`;
+          }
+        }
+        updateOut();
+        ["qc-vize", "qc-vw", "qc-final", "qc-fw", "qc-baraj"].forEach((id) => {
+          document.getElementById(id).oninput = updateOut;
+        });
+      }
+
+      renderQuick();
+    }
+
+    // --- PDF ve Görsel Görüntüleyici ---
+    async function openMaterialViewer(matId) {
+      const mat = state.materials.find((m) => m.id === matId);
+      if (!mat) return;
+      mat.lastOpenedAt = Date.now();
+      persistState();
+
+      const blob = await idbGetBlob(mat.id);
+      if (!blob) {
+        showToast("Dosya verisi bu tarayıcıda bulunamadı. (Büyük dosyalar için .zip yedeği kullanın)");
+        return;
+      }
+
+      if (mat.fileType === "PDF") {
+        await openPdfViewer(mat, blob);
+      } else {
+        await openImageViewer(mat);
+      }
+    }
+
+    async function openPdfViewer(mat, blob) {
+      const vRoot = document.getElementById("viewer-root");
+      const url = URL.createObjectURL(blob);
+
+      if (!window.pdfjsLib) {
+        renderPdfIframeFallback(vRoot, mat, url);
+        return;
+      }
+
+      let pdfDoc;
+      try {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const arrayBuf = await blob.arrayBuffer();
+        pdfDoc = await window.pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      } catch (err) {
+        console.warn("PDF.js fallback:", err);
+        renderPdfIframeFallback(vRoot, mat, url);
+        return;
+      }
+      const totalPages = pdfDoc.numPages;
+      if (mat.pageCount !== totalPages) {
+        mat.pageCount = totalPages;
+        persistState();
+      }
+
+      let currentPage = Math.min(Math.max(1, (mat.lastViewedPage || 0) + 1), totalPages);
+      let zoom = 1.2;
+      let fullscreen = false;
+
+      vRoot.innerHTML = `
+        <div class="viewer-overlay" id="pdf-overlay">
+          <div class="viewer-topbar">
+            <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-close">◀ Geri</button>
+            <div class="bold ellipsis" style="flex:1;">${esc(mat.title)}</div>
+            <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-fs">⛶ Tam Ekran</button>
+          </div>
+          <div class="viewer-body" id="pdf-body">
+            <canvas id="pdf-canvas" style="background:#FFF; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.4); max-width:none;"></canvas>
+          </div>
+          <div class="viewer-bottombar">
+            <div class="row">
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-prev">◀ Önceki</button>
+              <button class="btn btn-tonal btn-sm" id="pdf-goto">Sayfa <span id="pdf-pnum">${currentPage}</span> / ${totalPages}</button>
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-next">Sonraki ▶</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-zout">－</button>
+              <span class="small bold" id="pdf-zpct">${Math.round(zoom * 100)}%</span>
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="pdf-zin">＋</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const canvas = document.getElementById("pdf-canvas");
+      const ctx = canvas.getContext("2d");
+
+      async function drawPage() {
+        const page = await pdfDoc.getPage(currentPage);
+        const vp = page.getViewport({ scale: zoom });
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        document.getElementById("pdf-pnum").textContent = String(currentPage);
+        document.getElementById("pdf-zpct").textContent = `${Math.round(zoom * 100)}%`;
+        mat.lastViewedPage = currentPage - 1;
+        persistState();
+      }
+      await drawPage();
+
+      document.getElementById("pdf-prev").onclick = async () => { if (currentPage > 1) { currentPage--; await drawPage(); } };
+      document.getElementById("pdf-next").onclick = async () => { if (currentPage < totalPages) { currentPage++; await drawPage(); } };
+      document.getElementById("pdf-zin").onclick = async () => { zoom = Math.min(3.0, zoom + 0.25); await drawPage(); };
+      document.getElementById("pdf-zout").onclick = async () => { zoom = Math.max(0.6, zoom - 0.25); await drawPage(); };
+      document.getElementById("pdf-goto").onclick = () => {
+        openPromptModal({
+          title: "Sayfaya Git",
+          label: `Sayfa numarası (1 - ${totalPages})`,
+          initialValue: String(currentPage),
+          inputType: "number",
+          onSubmit: async (val) => {
+            const num = Number(val);
+            if (num >= 1 && num <= totalPages) {
+              currentPage = Math.floor(num);
+              await drawPage();
+            } else {
+              showToast(`1 ile ${totalPages} arasında bir sayı girin`);
+            }
+          }
+        });
+      };
+      document.getElementById("pdf-fs").onclick = () => {
+        fullscreen = !fullscreen;
+        const ov = document.getElementById("pdf-overlay");
+        ov.classList.toggle("fullscreen", fullscreen);
+        if (fullscreen) {
+          const pill = document.createElement("button");
+          pill.className = "fs-exit-pill";
+          pill.id = "fs-exit-btn";
+          pill.textContent = "Tam Ekrandan Çık ✕";
+          pill.onclick = () => {
+            fullscreen = false;
+            ov.classList.remove("fullscreen");
+            pill.remove();
+          };
+          vRoot.appendChild(pill);
+        }
+      };
+      document.getElementById("pdf-close").onclick = () => {
+        URL.revokeObjectURL(url);
+        vRoot.innerHTML = "";
+      };
+    }
+
+    function renderPdfIframeFallback(vRoot, mat, url) {
+      vRoot.innerHTML = `
+        <div class="viewer-overlay">
+          <div class="viewer-topbar">
+            <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="close-viewer-btn">◀ Kapat</button>
+            <div class="bold ellipsis">${esc(mat.title)}</div>
+            <a class="btn btn-primary btn-sm" href="${url}" download="${esc(mat.originalName || mat.title + ".pdf")}">İndir</a>
+          </div>
+          <iframe src="${url}" style="flex:1; width:100%; border:none; background:#FFF;"></iframe>
+        </div>
+      `;
+      document.getElementById("close-viewer-btn").onclick = () => {
+        URL.revokeObjectURL(url);
+        vRoot.innerHTML = "";
+      };
+    }
+
+    async function openImageViewer(initialMat) {
+      const vRoot = document.getElementById("viewer-root");
+      const courseImgs = state.materials.filter((m) => m.courseId === initialMat.courseId && m.fileType === "IMAGE");
+      let idx = Math.max(0, courseImgs.findIndex((m) => m.id === initialMat.id));
+      let zoom = 1.0;
+      let fullscreen = false;
+      let currentUrl = null;
+
+      async function renderImg() {
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        const cur = courseImgs[idx];
+        const blob = await idbGetBlob(cur.id);
+        currentUrl = blob ? URL.createObjectURL(blob) : "";
+        cur.lastOpenedAt = Date.now();
+        persistState();
+
+        vRoot.innerHTML = `
+          <div class="viewer-overlay ${fullscreen ? "fullscreen" : ""}" id="img-overlay">
+            <div class="viewer-topbar">
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-close">◀ Geri</button>
+              <div class="bold ellipsis" style="flex:1;">${esc(cur.title)} (${idx + 1}/${courseImgs.length})</div>
+              <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-fs">⛶ Tam Ekran</button>
+            </div>
+            <div class="viewer-body" style="justify-content:center;">
+              <img src="${currentUrl}" alt="${esc(cur.title)}" style="max-width:100%; max-height:100%; transform:scale(${zoom}); transition:transform 0.15s; object-fit:contain;" />
+            </div>
+            <div class="viewer-bottombar">
+              <div class="row">
+                <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-prev" ${idx === 0 ? "disabled" : ""}>◀ Önceki</button>
+                <span class="small bold">${idx + 1} / ${courseImgs.length}</span>
+                <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-next" ${idx >= courseImgs.length - 1 ? "disabled" : ""}>Sonraki ▶</button>
+              </div>
+              <div class="row">
+                <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-zout">－</button>
+                <span class="small bold">${Math.round(zoom * 100)}%</span>
+                <button class="btn btn-outline btn-sm" style="color:#FFF; border-color:#334155;" id="img-zin">＋</button>
+              </div>
+            </div>
+            ${fullscreen ? `<button class="fs-exit-pill" id="img-fs-exit">Tam Ekrandan Çık ✕</button>` : ""}
+          </div>
+        `;
+
+        document.getElementById("img-close").onclick = () => {
+          if (currentUrl) URL.revokeObjectURL(currentUrl);
+          vRoot.innerHTML = "";
+        };
+        document.getElementById("img-prev").onclick = () => { if (idx > 0) { idx--; zoom = 1; renderImg(); } };
+        document.getElementById("img-next").onclick = () => { if (idx < courseImgs.length - 1) { idx++; zoom = 1; renderImg(); } };
+        document.getElementById("img-zin").onclick = () => { zoom = Math.min(4.0, zoom + 0.4); renderImg(); };
+        document.getElementById("img-zout").onclick = () => { zoom = Math.max(1.0, zoom - 0.4); renderImg(); };
+        document.getElementById("img-fs").onclick = () => { fullscreen = true; renderImg(); };
+        const exitBtn = document.getElementById("img-fs-exit");
+        if (exitBtn) exitBtn.onclick = () => { fullscreen = false; renderImg(); };
+      }
+
+      await renderImg();
+    }
+
+    // --- Event Delegasyonları ---
+    document.addEventListener("click", async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof Element)) return;
+
+      if (target.dataset.closeBackdrop || target.closest("[data-close-modal]")) {
+        closeModal();
+        return;
+      }
+
+      const wsBtn = target.closest("[data-open-workspace]");
+      if (wsBtn) {
+        if (wsBtn.dataset.stopProp) ev.stopPropagation();
+        ui.workspaceCourseId = wsBtn.dataset.openWorkspace;
+        ui.workspaceSectionFocus = wsBtn.dataset.workspaceFocus || null;
+        ui.workspaceCatId = null;
+        ui.tab = "workspace";
+        if (wsBtn.dataset.closeAfter) closeModal();
+        render();
+        return;
+      }
+
+      const navBtn = target.closest("[data-nav]");
+      if (navBtn) {
+        ui.tab = navBtn.dataset.nav;
+        render();
+        return;
+      }
+
+      const calView = target.closest("[data-cal-view]");
+      if (calView) { ui.calendarView = calView.dataset.calView; render(); return; }
+      const calSel = target.closest("[data-cal-select]");
+      if (calSel) { ui.calendarSelectedDate = calSel.dataset.calSelect; ui.calendarMonth = ui.calendarSelectedDate.slice(0, 7); render(); return; }
+      const calMonth = target.closest("[data-cal-month]");
+      if (calMonth) {
+        const [y, m] = ui.calendarMonth.split("-").map(Number);
+        const d = new Date(y, m - 1 + Number(calMonth.dataset.calMonth), 1);
+        ui.calendarMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        render(); return;
+      }
+      const calShift = target.closest("[data-cal-shift]");
+      if (calShift) {
+        ui.calendarSelectedDate = addDaysISO(ui.calendarSelectedDate, Number(calShift.dataset.calShift));
+        ui.calendarMonth = ui.calendarSelectedDate.slice(0, 7);
+        render(); return;
+      }
+      if (target.closest("[data-cal-today]")) {
+        ui.calendarSelectedDate = todayISO();
+        ui.calendarMonth = todayISO().slice(0, 7);
+        render(); return;
+      }
+
+      const act = target.closest("[data-action]")?.dataset.action;
+      if (act === "open-period-modal") { openPeriodModal(); return; }
+      if (act === "open-course-modal") { openCourseModal(); return; }
+      if (act === "open-exam-modal") {
+        const defDate = target.closest("[data-default-date]")?.dataset.defaultDate || null;
+        openExamModal(null, defDate); return;
+      }
+      if (act === "open-switch-period") { openSwitchPeriodModal(); return; }
+      if (act === "open-prior-gpa") { openPriorGpaModal(); return; }
+      if (act === "open-grade-scale") { openGradeScaleModal(); return; }
+      if (act === "open-quick-calc") { openQuickGradeCalcModal(); return; }
+      if (act === "toggle-charts") { ui.showCharts = !ui.showCharts; render(); return; }
+      if (act === "toggle-past-dashboard") { ui.showPastOnDashboard = !ui.showPastOnDashboard; render(); return; }
+      if (act === "open-upload-material") { openUploadMaterialModal(); return; }
+      if (act === "open-category-manager") { openCategoryManagerModal(); return; }
+      if (act === "open-ai-readiness") { openAiReadinessModal(); return; }
+      if (act === "toggle-ws-cardview") { ui.workspaceCardView = !ui.workspaceCardView; render(); return; }
+      if (act === "google-login") { await signInWithGoogle(); return; }
+      if (act === "google-logout") { await signOutGoogle(); return; }
+      if (act === "open-account-modal") { ui.tab = "settings"; render(); return; }
+      if (act === "open-firebase-config") { openFirebaseConfigModal(); return; }
+      if (act === "force-cloud-sync" && ui.cloudUser) { await pushStateToCloud(ui.cloudUser.uid); showToast("Bulutla senkronize edildi"); return; }
+      if (act === "export-backup") { await exportFullBackup(); return; }
+      if (act === "req-browser-notif" && typeof Notification !== "undefined") {
+        const perm = await Notification.requestPermission();
+        showToast(perm === "granted" ? "Bildirim izni verildi" : "Bildirim izni reddedildi");
+        render(); return;
+      }
+      if (act === "test-browser-notif") {
+        if (typeof Notification === "undefined") { showToast("Tarayıcı bildirimleri desteklemiyor"); return; }
+        if (Notification.permission !== "granted") await Notification.requestPermission();
+        if (Notification.permission === "granted") {
+          new Notification("AkademiTakvim Test Bildirimi", { body: "Web bildirimleri sorunsuz çalışıyor!" });
+        }
+        return;
+      }
+
+      const openGradeBtn = target.closest("[data-open-grade]");
+      if (openGradeBtn) {
+        ev.stopPropagation();
+        openGradeModal(openGradeBtn.dataset.openGrade);
+        return;
+      }
+
+      // Edit / Delete actions
+      const editCourse = target.closest("[data-edit-course]")?.dataset.editCourse;
+      if (editCourse) { openCourseModal(editCourse); return; }
+      const delCourse = target.closest("[data-delete-course]")?.dataset.deleteCourse;
+      if (delCourse) {
+        openConfirmModal({
+          title: "Dersi Sil",
+          message: "Bu dersi ve bağlı tüm sınavlar ile materyallerini silmek istediğinize emin misiniz?",
+          onConfirm: async () => {
+            const matsToDelete = state.materials.filter((m) => m.courseId === delCourse);
+            for (const m of matsToDelete) await idbDeleteBlob(m.id);
+            state.materials = state.materials.filter((m) => m.courseId !== delCourse);
+            state.categories = state.categories.filter((c) => c.courseId !== delCourse);
+            state.exams = state.exams.filter((e) => e.courseId !== delCourse);
+            state.courses = state.courses.filter((c) => c.id !== delCourse);
+            if (state.courseGrades) delete state.courseGrades[delCourse];
+            persistState();
+            showToast("Ders ve bağlı kayıtlar silindi");
+          }
+        });
+        return;
+      }
+
+      const actPeriod = target.closest("[data-activate-period]");
+      if (actPeriod) {
+        const pid = actPeriod.dataset.activatePeriod;
+        state.periods.forEach((p) => { p.isActive = p.id === pid; });
+        persistState();
+        if (actPeriod.dataset.closeAfter) closeModal();
+        showToast("Aktif dönem değiştirildi");
+        return;
+      }
+      const editPeriod = target.closest("[data-edit-period]")?.dataset.editPeriod;
+      if (editPeriod) { openPeriodModal(editPeriod); return; }
+      const delPeriod = target.closest("[data-delete-period]")?.dataset.deletePeriod;
+      if (delPeriod) {
+        openConfirmModal({
+          title: "Sınav Dönemini Sil",
+          message: "Bu sınav dönemini ve içindeki sınavları silmek istiyor musunuz?",
+          onConfirm: () => {
+            state.exams = state.exams.filter((e) => e.periodId !== delPeriod);
+            state.periods = state.periods.filter((p) => p.id !== delPeriod);
+            if (state.periods.length && !state.periods.some((p) => p.isActive)) state.periods[0].isActive = true;
+            ui.examPeriodFilter = "ALL";
+            persistState();
+            showToast("Dönem silindi");
+          }
+        });
+        return;
+      }
+
+      const examCard = target.closest("[data-open-exam]");
+      if (examCard && !target.closest("[data-stop-prop]")) {
+        openExamDetailModal(examCard.dataset.openExam); return;
+      }
+      const editExam = target.closest("[data-edit-exam]")?.dataset.editExam;
+      if (editExam) { openExamModal(editExam); return; }
+      const delExam = target.closest("[data-delete-exam]")?.dataset.deleteExam;
+      if (delExam) {
+        openConfirmModal({
+          title: "Sınavı Sil",
+          message: "Bu sınavı silmek istiyor musunuz?",
+          onConfirm: () => {
+            state.exams = state.exams.filter((e) => e.id !== delExam);
+            persistState();
+            showToast("Sınav silindi");
+          }
+        });
+        return;
+      }
+
+      // Workspace filters & material actions
+      const wsMode = target.closest("[data-ws-mode]");
+      if (wsMode) { ui.workspaceMode = wsMode.dataset.wsMode; if (ui.workspaceMode === "archive") ui.workspaceSectionFocus = null; render(); return; }
+      const wsCat = target.closest("[data-ws-cat]");
+      if (wsCat) { ui.workspaceCatId = wsCat.dataset.wsCat || null; ui.workspaceSectionFocus = null; render(); return; }
+      const wsType = target.closest("[data-ws-type]");
+      if (wsType) { ui.workspaceFileType = wsType.dataset.wsType || null; render(); return; }
+      const wsSort = target.closest("[data-ws-sort]");
+      if (wsSort) { ui.workspaceSort = wsSort.dataset.wsSort; render(); return; }
+      const wsFocus = target.closest("[data-ws-focus]");
+      if (wsFocus) { ui.workspaceMode = "panel"; ui.workspaceSectionFocus = wsFocus.dataset.wsFocus || null; render(); return; }
+
+      const favMat = target.closest("[data-fav-material]")?.dataset.favMaterial;
+      if (favMat) {
+        const m = state.materials.find((x) => x.id === favMat);
+        if (m) { m.isFavorite = !m.isFavorite; persistState(); }
+        return;
+      }
+      const editMat = target.closest("[data-edit-material]")?.dataset.editMaterial;
+      if (editMat) { openEditMaterialModal(editMat); return; }
+      const moveMat = target.closest("[data-move-material]")?.dataset.moveMaterial;
+      if (moveMat) { openMoveMaterialModal(moveMat); return; }
+      const expMat = target.closest("[data-export-material]")?.dataset.exportMaterial;
+      if (expMat) {
+        const m = state.materials.find((x) => x.id === expMat);
+        const blob = m ? await idbGetBlob(m.id) : null;
+        if (blob) triggerDownload(blob, m.originalName || m.title);
+        else showToast("Dosya bulunamadı");
+        return;
+      }
+      const delMat = target.closest("[data-delete-material]")?.dataset.deleteMaterial;
+      if (delMat) {
+        openConfirmModal({
+          title: "Materyali Sil",
+          message: "Bu materyali silmek istediğinize emin misiniz?",
+          onConfirm: async () => {
+            await idbDeleteBlob(delMat);
+            state.materials = state.materials.filter((m) => m.id !== delMat);
+            persistState();
+            showToast("Materyal silindi");
+          }
+        });
+        return;
+      }
+      const openMat = target.closest("[data-open-material]");
+      if (openMat && !target.closest("[data-stop-prop]")) {
+        await openMaterialViewer(openMat.dataset.openMaterial); return;
+      }
+
+      const renCat = target.closest("[data-rename-cat]")?.dataset.renameCat;
+      if (renCat) {
+        const c = state.categories.find((x) => x.id === renCat);
+        if (c) {
+          openPromptModal({
+            title: "Kategoriyi Yeniden Adlandır",
+            label: "Kategori Adı",
+            initialValue: c.name,
+            onSubmit: (name) => {
+              if (name && name.trim()) {
+                c.name = name.trim();
+                persistState();
+                openCategoryManagerModal();
+                showToast("Kategori adı güncellendi");
+              }
+            }
+          });
+        }
+        return;
+      }
+      const delCat = target.closest("[data-delete-cat]")?.dataset.deleteCat;
+      if (delCat) {
+        const c = state.categories.find((x) => x.id === delCat);
+        if (c) {
+          const fallback = state.categories.find((x) => x.courseId === c.courseId && x.id !== c.id && x.kind === "OTHER")
+            || state.categories.find((x) => x.courseId === c.courseId && x.id !== c.id);
+          if (fallback) {
+            state.materials.forEach((m) => { if (m.categoryId === c.id) m.categoryId = fallback.id; });
+            state.categories = state.categories.filter((x) => x.id !== c.id);
+            persistState();
+            openCategoryManagerModal();
+            showToast("Kategori silindi; dosyalar güvenli şekilde taşındı");
+          }
+        }
+        return;
+      }
+
+      // Exam filters & Settings
+      const exP = target.closest("[data-exam-period]");
+      if (exP) { ui.examPeriodFilter = exP.dataset.examPeriod; render(); return; }
+      const exS = target.closest("[data-exam-status]");
+      if (exS) { ui.examStatusFilter = exS.dataset.examStatus; render(); return; }
+      const exT = target.closest("[data-exam-type]");
+      if (exT) { ui.examTypeFilter = exT.dataset.examType || null; render(); return; }
+      const th = target.closest("[data-theme-set]");
+      if (th) { state.preferences.themeMode = th.dataset.themeSet; persistState(); return; }
+      const remD = target.closest("[data-toggle-remday]");
+      if (remD) {
+        const day = Number(remD.dataset.toggleRemday);
+        const set = new Set(state.preferences.reminderDaysBefore || []);
+        if (set.has(day)) set.delete(day); else set.add(day);
+        state.preferences.reminderDaysBefore = [...set].sort((a, b) => b - a);
+        persistState();
+        return;
+      }
+    });
+
+    document.addEventListener("input", (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLElement)) return;
+      if (target.dataset.bind === "coursesSearch") {
+        ui.coursesSearch = target.value;
+        const pos = target.selectionStart;
+        render();
+        const el = document.querySelector('[data-bind="coursesSearch"]');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      }
+      if (target.dataset.bind === "workspaceSearch") {
+        ui.workspaceSearch = target.value;
+        const pos = target.selectionStart;
+        render();
+        const el = document.querySelector('[data-bind="workspaceSearch"]');
+        if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+      }
+    });
+
+    document.addEventListener("change", async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+      if (target.dataset.toggleNotif) {
+        state.preferences.notificationsEnabled = target.checked;
+        persistState();
+      }
+      if (target.dataset.action === "import-backup-input" && target.files?.[0]) {
+        await importFullBackup(target.files[0]);
+        target.value = "";
+      }
+      if (target.id === "mat-file-input" && target.files?.[0]) {
+        const f = target.files[0];
+        pendingUploadFile = f;
+        const titleEl = document.getElementById("mat-title-input");
+        const infoEl = document.getElementById("mat-file-info");
+        if (titleEl && !titleEl.value) titleEl.value = f.name.replace(/\.[^.]+$/, "");
+        if (infoEl) infoEl.textContent = `${f.name} • ${formatSize(f.size)}`;
+      }
+      if (target.id === "mat-course-select") {
+        const cats = ensureCourseCategories(target.value).sort((a, b) => a.sortOrder - b.sortOrder);
+        const catSel = document.getElementById("mat-cat-select");
+        if (catSel) catSel.innerHTML = cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+      }
+    });
+
+    async function handleFormSubmit(form) {
+      if (!(form instanceof HTMLFormElement)) return;
+      try {
+        const formId = form.getAttribute("id");
+        const fd = new FormData(form);
+
+        if (formId === "generic-prompt-form") {
+          const val = String(fd.get("promptValue") ?? "");
+          const cb = window._pendingPromptHandler;
+          window._pendingPromptHandler = null;
+          closeModal();
+          if (typeof cb === "function") await cb(val);
+          return;
+        }
+
+        if (formId === "period-form") {
+          const id = String(fd.get("id") || "") || uid();
+          const name = String(fd.get("name") || "").trim();
+          const start = String(fd.get("startDate") || "");
+          const end = String(fd.get("endDate") || "");
+          if (!name) { showToast("Lütfen dönem adı girin"); return; }
+          if (!start || !end) { showToast("Lütfen başlangıç ve bitiş tarihlerini seçin"); return; }
+          if (end < start) { showToast("Bitiş tarihi başlangıçtan önce olamaz"); return; }
+          const isActive = fd.get("isActive") === "on" || state.periods.length === 0;
+          if (isActive) state.periods.forEach((p) => { p.isActive = false; });
+          const idx = state.periods.findIndex((p) => p.id === id);
+          const obj = { id, name, startDate: start, endDate: end, description: String(fd.get("description") || "").trim(), isActive };
+          if (idx >= 0) state.periods[idx] = obj; else state.periods.unshift(obj);
+          closeModal();
+          persistState();
+          showToast("Sınav dönemi kaydedildi");
+          return;
+        }
+
+        if (formId === "course-form") {
+          const id = String(fd.get("id") || "") || uid();
+          const name = String(fd.get("name") || "").trim();
+          if (!name) { showToast("Lütfen ders adı girin"); return; }
+          const credit = Number(String(fd.get("credit") || "0").replace(",", ".")) || 0;
+          const idx = state.courses.findIndex((c) => c.id === id);
+          const obj = {
+            id,
+            name,
+            code: String(fd.get("code") || "").trim().toUpperCase(),
+            credit,
+            description: String(fd.get("description") || "").trim(),
+            colorIndex: Number(fd.get("colorIndex")) || 0
+          };
+          if (idx >= 0) state.courses[idx] = obj; else state.courses.push(obj);
+          ensureCourseCategories(id);
+          closeModal();
+          persistState();
+          showToast("Ders ve çalışma alanı kaydedildi");
+          return;
+        }
+
+        if (formId === "exam-form") {
+          const id = String(fd.get("id") || "") || uid();
+          const idx = state.exams.findIndex((e) => e.id === id);
+          const obj = {
+            id,
+            periodId: String(fd.get("periodId") || ""),
+            courseId: String(fd.get("courseId") || ""),
+            examType: String(fd.get("examType") || "VIZE"),
+            date: String(fd.get("date") || todayISO()),
+            time: String(fd.get("time") || "09:30"),
+            location: String(fd.get("location") || "").trim(),
+            note: String(fd.get("note") || "").trim(),
+            reminderEnabled: fd.get("reminderEnabled") === "on"
+          };
+          if (idx >= 0) state.exams[idx] = obj; else state.exams.push(obj);
+          closeModal();
+          persistState();
+          showToast("Sınav kaydedildi");
+          return;
+        }
+
+        if (formId === "upload-material-form") {
+          const file = pendingUploadFile || document.getElementById("mat-file-input")?.files?.[0];
+          if (!file) { showToast("Lütfen bir dosya seçin"); return; }
+          const ext = file.name.split(".").pop()?.toLowerCase() || "";
+          const isPdf = file.type === "application/pdf" || ext === "pdf";
+          const isImg = ["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type.toLowerCase()) || ["jpg", "jpeg", "png", "webp"].includes(ext);
+          if (!isPdf && !isImg) { showToast("Yalnızca PDF, JPG, PNG veya WEBP yüklenebilir"); return; }
+
+          const matId = uid();
+          const courseId = String(fd.get("courseId"));
+          const mat = {
+            id: matId,
+            courseId,
+            categoryId: String(fd.get("categoryId")),
+            title: String(fd.get("title") || file.name).trim(),
+            description: String(fd.get("description") || "").trim(),
+            mimeType: file.type || (isPdf ? "application/pdf" : "image/jpeg"),
+            fileType: isPdf ? "PDF" : "IMAGE",
+            originalName: file.name,
+            storedKey: `${matId}_${file.name}`,
+            fileSizeBytes: file.size,
+            pageCount: 0,
+            lastViewedPage: 0,
+            isFavorite: false,
+            lastOpenedAt: null,
+            createdAt: Date.now(),
+            cloudSynced: false
+          };
+          await idbPutBlob(mat.id, file);
+          mat.cloudSynced = await syncMaterialBlobToCloud(mat, file);
+          state.materials.unshift(mat);
+          closeModal();
+          persistState();
+          showToast(mat.cloudSynced ? "Materyal arşive ve buluta kaydedildi" : "Materyal cihaz arşivine kaydedildi");
+          return;
+        }
+
+        if (formId === "edit-material-form") {
+          const m = state.materials.find((x) => x.id === fd.get("id"));
+          if (m) {
+            m.title = String(fd.get("title")).trim();
+            m.categoryId = String(fd.get("categoryId"));
+            m.description = String(fd.get("description") || "").trim();
+            closeModal();
+            persistState();
+            showToast("Materyal güncellendi");
+          }
+          return;
+        }
+
+        if (formId === "move-material-form") {
+          const m = state.materials.find((x) => x.id === fd.get("id"));
+          const targetCourseId = String(fd.get("targetCourseId"));
+          if (m && targetCourseId) {
+            const oldCat = state.categories.find((c) => c.id === m.categoryId);
+            const targetCats = ensureCourseCategories(targetCourseId);
+            const matchedCat = oldCat
+              ? targetCats.find((c) => c.kind === oldCat.kind && c.kind !== "CUSTOM") || targetCats.find((c) => c.kind === "OTHER")
+              : targetCats[0];
+            m.courseId = targetCourseId;
+            m.categoryId = (matchedCat || targetCats[0]).id;
+            closeModal();
+            persistState();
+            showToast("Materyal seçilen derse taşındı");
+          }
+          return;
+        }
+
+        if (formId === "add-cat-form") {
+          const name = String(fd.get("name") || "").trim();
+          if (name && ui.workspaceCourseId) {
+            const cats = ensureCourseCategories(ui.workspaceCourseId);
+            state.categories.push({
+              id: uid(),
+              courseId: ui.workspaceCourseId,
+              name,
+              kind: "CUSTOM",
+              panel: "OTHER",
+              isDefault: false,
+              sortOrder: (Math.max(10, ...cats.map((c) => c.sortOrder))) + 1,
+              createdAt: Date.now()
+            });
+            persistState();
+            openCategoryManagerModal();
+            showToast("Kategori eklendi");
+          }
+          return;
+        }
+
+        if (formId === "prior-gpa-form") {
+          const gs = getGradeSettings();
+          gs.priorCredits = Math.max(0, Number(String(fd.get("priorCredits") || "0").replace(",", ".")) || 0);
+          gs.priorGpa = Math.max(0, Math.min(4, Number(String(fd.get("priorGpa") || "0").replace(",", ".")) || 0));
+          state.preferences.gradeSettings = gs;
+          closeModal();
+          persistState();
+          showToast("Önceki dönem GANO bilgisi kaydedildi");
+          return;
+        }
+
+        if (formId === "grade-scale-form") {
+          const gs = getGradeSettings();
+          gs.defaultFinalMinPass = Math.max(0, Math.min(100, Number(fd.get("defaultFinalMinPass")) || 0));
+          gs.scale = gs.scale.map((item) => ({
+            ...item,
+            minScore: Math.max(0, Math.min(100, Number(fd.get(`min_${item.letter}`)) ?? item.minScore))
+          }));
+          state.preferences.gradeSettings = gs;
+          closeModal();
+          persistState();
+          showToast("Harf notu kataloğu güncellendi");
+          return;
+        }
+
+        if (formId === "firebase-cfg-form") {
+          let raw = String(fd.get("configJson") || "").trim();
+          if (!raw.startsWith("{")) {
+            const m = raw.match(/\{[\s\S]*\}/);
+            if (m) raw = m[0];
+          }
+          raw = raw.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"');
+          const parsed = JSON.parse(raw);
+          if (!parsed.apiKey || !parsed.projectId) throw new Error("apiKey ve projectId zorunludur.");
+          localStorage.setItem(FIREBASE_CFG_KEY, JSON.stringify(parsed));
+          closeModal();
+          await initFirebaseIfConfigured();
+          await signInWithGoogle();
+        }
+      } catch (err) {
+        console.error("Form submit error:", err);
+        showToast("İşlem hatası: " + (err?.message || err));
+      }
+    }
+
+    // Başlangıç
+    render();
+    initFirebaseIfConfigured();
+    checkBrowserNotifications();
+  </script>
+</body>
+</html>
